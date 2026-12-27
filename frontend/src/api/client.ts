@@ -1,5 +1,5 @@
-const BASE = "/api/v1";
-const TOKEN_KEY = "sentinel.token";
+const BASE = '/api/v1'
+const TOKEN_KEY = 'sentinel.token'
 
 export class ApiError extends Error {
   constructor(
@@ -7,7 +7,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
   ) {
-    super(message);
+    super(message)
   }
 }
 
@@ -16,54 +16,54 @@ export const token = {
   get: () => sessionStorage.getItem(TOKEN_KEY),
   set: (value: string) => sessionStorage.setItem(TOKEN_KEY, value),
   clear: () => sessionStorage.removeItem(TOKEN_KEY),
-};
-
-let onUnauthorized: () => void = () => {};
-export function setUnauthorizedHandler(handler: () => void) {
-  onUnauthorized = handler;
 }
 
-export type Query = Record<string, string | number | boolean | string[] | undefined>;
+let onUnauthorized: () => void = () => {}
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler
+}
+
+export type Query = Record<string, string | number | boolean | string[] | undefined>
 
 export function toQueryString(query: Query): string {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === "") continue;
-    for (const item of Array.isArray(value) ? value : [value]) params.append(key, String(item));
+    if (value === undefined || value === '') continue
+    for (const item of Array.isArray(value) ? value : [value]) params.append(key, String(item))
   }
-  const text = params.toString();
-  return text ? `?${text}` : "";
+  const text = params.toString()
+  return text ? `?${text}` : ''
 }
 
 async function toError(response: Response): Promise<ApiError> {
-  const body = await response.json().catch(() => null);
-  if (body?.error) return new ApiError(response.status, body.error.code, body.error.message);
-  if (response.status === 404) return new ApiError(404, "not_found", "後端尚未提供這個端點，或資料不存在。");
-  return new ApiError(response.status, "http_error", `伺服器回應 ${response.status}，請稍後再試。`);
+  const body = await response.json().catch(() => null)
+  if (body?.error) return new ApiError(response.status, body.error.code, body.error.message)
+  if (response.status === 404) return new ApiError(404, 'not_found', '後端尚未提供這個端點，或資料不存在。')
+  return new ApiError(response.status, 'http_error', `伺服器回應 ${response.status}，請稍後再試。`)
 }
 
 export async function request<T>(
   path: string,
   options: { method?: string; body?: unknown; query?: Query } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {};
-  const current = token.get();
-  if (current) headers.Authorization = `Bearer ${current}`;
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const headers: Record<string, string> = {}
+  const current = token.get()
+  if (current) headers.Authorization = `Bearer ${current}`
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
 
-  let response: Response;
+  let response: Response
   try {
     response = await fetch(BASE + path + toQueryString(options.query ?? {}), {
-      method: options.method ?? "GET",
+      method: options.method ?? 'GET',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
+    })
   } catch {
-    throw new ApiError(0, "network_error", "連不上後端服務，請確認它正在執行。");
+    throw new ApiError(0, 'network_error', '連不上後端服務，請確認它正在執行。')
   }
   if (!response.ok) {
-    if (response.status === 401 && current) onUnauthorized();
-    throw await toError(response);
+    if (response.status === 401 && current) onUnauthorized()
+    throw await toError(response)
   }
-  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }

@@ -1,15 +1,15 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig } from '@playwright/test'
 
 // Runs against a real backend: start PostgreSQL, Redis, the API and `npm run preview` first.
 export default defineConfig({
-  testDir: "e2e",
+  testDir: 'e2e',
   timeout: 30_000,
   // The tests change the same alerts, so they run one at a time.
   workers: 1,
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:4173",
-    locale: "zh-TW",
-    timezoneId: "Asia/Taipei",
-    trace: "retain-on-failure",
+    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:4173',
+    locale: 'zh-TW',
+    timezoneId: 'Asia/Taipei',
+    trace: 'retain-on-failure',
   },
-});
+})

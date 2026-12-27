@@ -1,43 +1,42 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ApiError, request, setUnauthorizedHandler, token } from "../api/client";
-import type { LoginResponse, User } from "../api/types";
+import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ApiError, request, setUnauthorizedHandler, token } from '../api/client'
+import type { LoginResponse, User } from '../api/types'
 
 interface Auth {
-  user: User | null;
+  user: User | null
   /** True while a stored token is being checked against the server. */
-  checking: boolean;
+  checking: boolean
   /** Set when a stored token could not be checked because the backend is unreachable. */
-  error: string | null;
-  login: (username: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-  can: (permission: string) => boolean;
+  error: string | null
+  login: (username: string, password: string) => Promise<void>
+  logout: () => Promise<void>
 }
 
-const AuthContext = createContext<Auth | null>(null);
+const AuthContext = createContext<Auth | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient();
-  const [user, setUser] = useState<User | null>(null);
-  const [checking, setChecking] = useState(() => token.get() !== null);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient()
+  const [user, setUser] = useState<User | null>(null)
+  const [checking, setChecking] = useState(() => token.get() !== null)
+  const [error, setError] = useState<string | null>(null)
 
   const reset = useCallback(() => {
-    token.clear();
-    setUser(null);
-    queryClient.clear();
-  }, [queryClient]);
+    token.clear()
+    setUser(null)
+    queryClient.clear()
+  }, [queryClient])
 
   useEffect(() => {
-    setUnauthorizedHandler(reset);
-    if (!token.get()) return;
-    request<User>("/auth/me")
+    setUnauthorizedHandler(reset)
+    if (!token.get()) return
+    request<User>('/auth/me')
       .then(setUser)
       .catch((cause: ApiError) => {
-        if (cause.status !== 401) setError(cause.message);
+        if (cause.status !== 401) setError(cause.message)
       })
-      .finally(() => setChecking(false));
-  }, [reset]);
+      .finally(() => setChecking(false))
+  }, [reset])
 
   const value = useMemo<Auth>(
     () => ({
@@ -45,29 +44,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       checking,
       error,
       login: async (username, password) => {
-        const result = await request<LoginResponse>("/auth/login", { method: "POST", body: { username, password } });
-        token.set(result.access_token);
-        setError(null);
-        // /auth/me carries the permission list, which the login response may omit.
-        setUser(await request<User>("/auth/me"));
+        const result = await request<LoginResponse>('/auth/login', {
+          method: 'POST',
+          body: { username, password },
+        })
+        token.set(result.access_token)
+        setError(null)
+        setUser(result.user)
       },
       logout: async () => {
         try {
-          await request("/auth/logout", { method: "POST" });
+          await request('/auth/logout', { method: 'POST' })
         } finally {
-          reset();
+          reset()
         }
       },
-      can: (permission) =>
-        user !== null && (user.role === "admin" || (user.permissions?.includes(permission) ?? false)),
     }),
     [user, checking, error, reset],
-  );
-  return <AuthContext value={value}>{children}</AuthContext>;
+  )
+  return <AuthContext value={value}>{children}</AuthContext>
 }
 
 export function useAuth(): Auth {
-  const auth = useContext(AuthContext);
-  if (!auth) throw new Error("useAuth must be used inside AuthProvider");
-  return auth;
+  const auth = useContext(AuthContext)
+  if (!auth) throw new Error('useAuth must be used inside AuthProvider')
+  return auth
 }

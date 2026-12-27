@@ -3,35 +3,38 @@ from datetime import UTC, datetime
 import pytest
 
 from app.ai.mock import MockProvider
-from app.ai.schemas import AlertFacts, Intent, QueryPlan, QueryResult, Task
+from app.ai.schemas import EventFacts, Intent, QueryPlan, QueryResult
 
 provider = MockProvider()
 
 
-def alert(**changes) -> AlertFacts:
+def event(**changes) -> EventFacts:
     values = {
+        "event_id": "e1",
         "alert_id": "a1",
         "title": "SSH 登入失敗過多",
-        "alert_type": "brute_force",
+        "event_type": "brute_force",
         "severity": "high",
-        "status": "open",
         "risk_score": 82,
+        "status": "open",
         "source_ip": "203.0.113.7",
         "username": "root",
-        "evidence": {"failed_attempts": 42},
-        "created_at": datetime(2026, 1, 2, 3, 4, tzinfo=UTC),
+        "first_seen": datetime(2026, 1, 2, 3, 0, tzinfo=UTC),
+        "last_seen": datetime(2026, 1, 2, 3, 4, tzinfo=UTC),
+        "event_count": 42,
+        "reasons": [{"code": "failed_logins", "description": "5 分鐘內登入失敗 42 次", "observed": 42, "threshold": 5}],
     }
-    return AlertFacts(**(values | changes))
+    return EventFacts(**(values | changes))
 
 
 @pytest.mark.parametrize(
     ("question", "expected"),
     [
         ("過去 24 小時有哪些嚴重警報？", {"intent": Intent.ALERTS, "hours": 24, "severities": ["critical"]}),
-        ("有哪些還沒處理的暴力破解事件？", {"statuses": ["open", "investigating"], "alert_types": ["brute_force"]}),
+        ("有哪些還沒處理的暴力破解事件？", {"statuses": ["open", "investigating"], "event_types": ["brute_force"]}),
         ("最近三天的高風險警報", {"hours": 72, "severities": ["high"]}),
         ("哪些來源 IP 風險最高？", {"intent": Intent.TOP_IPS, "severities": []}),
-        ("遇到異常登入時該怎麼處理？", {"intent": Intent.GUIDANCE, "alert_types": ["anomalous_login"]}),
+        ("遇到異常登入時該怎麼處理？", {"intent": Intent.GUIDANCE, "event_types": ["anomalous_login"]}),
         ("已解決的警報有多少", {"statuses": ["resolved"]}),
         ("show critical alerts in the last 2 weeks", {"hours": 336, "severities": ["critical"]}),
     ],
@@ -47,7 +50,7 @@ def test_finds_an_ip_and_ignores_an_invalid_one():
 
 
 def test_answer_reports_the_counts_it_was_given():
-    result = QueryResult(plan=QueryPlan(hours=24), total=12, by_severity={"high": 12}, alerts=[alert()])
+    result = QueryResult(plan=QueryPlan(hours=24), total=12, by_severity={"high": 12}, events=[event()])
     text = provider.answer("", [], result)
     assert "**12**" in text
     assert "203.0.113.7" in text
@@ -55,7 +58,7 @@ def test_answer_reports_the_counts_it_was_given():
 
 
 def test_empty_result_says_so():
-    assert "沒有符合的警報" in provider.answer("", [], QueryResult(plan=QueryPlan()))
+    assert "沒有符合的事件" in provider.answer("", [], QueryResult(plan=QueryPlan()))
 
 
 def test_unknown_topic_admits_the_limit():
@@ -63,25 +66,19 @@ def test_unknown_topic_admits_the_limit():
     assert "沒辦法回答" in provider.answer("", [], QueryResult(plan=plan))
 
 
-@pytest.mark.parametrize("task", list(Task))
-def test_every_task_works_for_an_unknown_alert_type(task):
-    assert provider.analyze(task, alert(alert_type="something_new", evidence=None), [])
+def test_analysis_quotes_the_detection_reasons():
+    analysis = provider.analyze(event())
+    assert "5 分鐘內登入失敗 42 次" in analysis.explanation
+    assert "82" in analysis.risk_assessment
+    assert "203.0.113.7" in analysis.summary
 
 
-def test_explanation_quotes_the_evidence():
-    assert "42" in provider.analyze(Task.EXPLAIN, alert(), [])
-
-
-@pytest.mark.parametrize("wrap", [lambda reasons: {"reasons": reasons}, lambda reasons: reasons])
-def test_explanation_quotes_detection_reasons(wrap):
-    reasons = [{"code": "failed_logins", "description": "10 分鐘內登入失敗 42 次", "observed": 42, "threshold": 10}]
-    text = provider.analyze(Task.EXPLAIN, alert(evidence=wrap(reasons)), [])
-    assert "偵測依據：10 分鐘內登入失敗 42 次" in text
+def test_analysis_works_for_an_unknown_event_type():
+    assert provider.analyze(event(event_type="something_new", reasons=[], status=None)).recommendations
 
 
 def test_log_text_cannot_add_markdown():
-    text = provider.analyze(Task.SUMMARY, alert(title="x\n\n# 假標題 [點我](http://evil.example) <b>"), ["**done**"])
+    text = provider.analyze(event(title="x\n\n# 假標題 [點我](http://evil.example) <b>")).summary
     assert "\n# 假標題" not in text
     assert "\\[點我\\]" in text
     assert "\\<b\\>" in text
-    assert "\\*\\*done\\*\\*" in text

@@ -1,99 +1,61 @@
 """Dashboard statistics."""
 
-from datetime import datetime
-from typing import Annotated, Any
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any, NamedTuple
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import AwareDatetime
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.schemas import Severity, Status
-from app.api.deps import require_permission
+from app.api.deps import get_current_user
 from app.db.session import get_db
+from app.schemas.dashboard import DashboardSummary, LoginTrend, ThreatType, TimelineItem, TrafficTrend
 from app.services import dashboard
 
-router = APIRouter(
-    prefix="/dashboard", tags=["dashboard"], dependencies=[Depends(require_permission("alerts:read"))]
-)
-Db = Annotated[Session, Depends(get_db)]
-Hours = Annotated[int, Query(ge=1, le=24 * 30, description="統計最近幾小時")]
+router = APIRouter(prefix="/dashboard", tags=["dashboard"], dependencies=[Depends(get_current_user)])
+MAX_RANGE = timedelta(days=366)
 
 
-class Summary(BaseModel):
-    hours: int
-    alerts_total: int
-    previous_total: int
-    unresolved_total: int
-    unresolved_critical: int
-    by_severity: dict[Severity, int]
-    logs_total: int
-    generated_at: datetime
-
-
-class TrafficPoint(BaseModel):
-    time: datetime
-    web_requests: int
-    other_logs: int
-
-
-class TrafficTrend(BaseModel):
-    bucket_minutes: int
-    points: list[TrafficPoint]
-
-
-class LoginPoint(BaseModel):
-    time: datetime
-    failed: int
-    succeeded: int
-
-
-class LoginTrend(BaseModel):
-    bucket_minutes: int
-    points: list[LoginPoint]
-
-
-class ThreatType(BaseModel):
-    alert_type: str
-    count: int
-
-
-class TimelineItem(BaseModel):
-    alert_id: str
-    title: str
-    alert_type: str
-    severity: Severity
-    status: Status
-    source_ip: str | None
-    occurred_at: datetime
-
-
-class Timeline(BaseModel):
+class Period(NamedTuple):
     start: datetime
     end: datetime
-    total: int
-    items: list[TimelineItem]
 
 
-@router.get("/summary", response_model=Summary, summary="警報與日誌數量")
-def get_summary(db: Db, hours: Hours = 24) -> Any:
-    return dashboard.summary(db, hours)
+def period(
+    start: Annotated[AwareDatetime | None, Query(alias="from", description="起始時間（含），預設為 24 小時前")] = None,
+    end: Annotated[AwareDatetime | None, Query(alias="to", description="結束時間（不含），預設為現在")] = None,
+) -> Period:
+    end = (end or datetime.now(UTC)).astimezone(UTC)
+    start = (start or end - timedelta(hours=24)).astimezone(UTC)
+    if not timedelta(0) < end - start <= MAX_RANGE:
+        raise HTTPException(400, "結束時間必須晚於起始時間，且範圍不可超過 366 天")
+    return Period(start, end)
 
 
-@router.get("/traffic-trend", response_model=TrafficTrend, summary="日誌流量趨勢")
-def get_traffic_trend(db: Db, hours: Hours = 24) -> Any:
-    return dashboard.traffic_trend(db, hours)
+Db = Annotated[AsyncSession, Depends(get_db)]
+InPeriod = Annotated[Period, Depends(period)]
 
 
-@router.get("/login-trend", response_model=LoginTrend, summary="登入成功與失敗趨勢")
-def get_login_trend(db: Db, hours: Hours = 24) -> Any:
-    return dashboard.login_trend(db, hours)
+@router.get("/summary", response_model=DashboardSummary, summary="事件、警報與日誌數量")
+async def get_summary(db: Db, span: InPeriod) -> Any:
+    return await dashboard.summary(db, *span)
+
+
+@router.get("/traffic", response_model=TrafficTrend, summary="網路流量趨勢")
+async def get_traffic(db: Db, span: InPeriod) -> Any:
+    return await dashboard.traffic(db, *span)
+
+
+@router.get("/logins", response_model=LoginTrend, summary="登入成功、失敗與異常趨勢")
+async def get_logins(db: Db, span: InPeriod) -> Any:
+    return await dashboard.logins(db, *span)
 
 
 @router.get("/threat-types", response_model=list[ThreatType], summary="威脅類型分布")
-def get_threat_types(db: Db, hours: Hours = 24) -> Any:
-    return dashboard.threat_types(db, hours)
+async def get_threat_types(db: Db, span: InPeriod) -> Any:
+    return await dashboard.threat_types(db, *span)
 
 
-@router.get("/timeline", response_model=Timeline, summary="安全事件時間軸")
-def get_timeline(db: Db, hours: Hours = 24) -> Any:
-    return dashboard.timeline(db, hours)
+@router.get("/timeline", response_model=list[TimelineItem], summary="最近的安全事件")
+async def get_timeline(db: Db, span: InPeriod, limit: Annotated[int, Query(ge=1, le=500)] = 50) -> Any:
+    return await dashboard.timeline(db, *span, limit)

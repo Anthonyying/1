@@ -10,6 +10,11 @@ Severity = Literal["low", "medium", "high", "critical"]
 Status = Literal["open", "investigating", "resolved", "closed"]
 
 
+EventType = Literal[
+    "brute_force", "anomalous_login", "suspicious_ip", "request_flood", "traffic_anomaly", "behavior_anomaly"
+]
+
+
 class Intent(StrEnum):
     ALERTS = "alerts"
     TOP_IPS = "top_ips"
@@ -29,63 +34,67 @@ class QueryPlan(BaseModel):
     hours: int | None = Field(default=None, ge=1, le=24 * 365)
     severities: list[Severity] = Field(default_factory=list, max_length=4)
     statuses: list[Status] = Field(default_factory=list, max_length=4)
-    alert_types: list[str] = Field(default_factory=list, max_length=10)
+    event_types: list[EventType] = Field(default_factory=list, max_length=6)
     source_ip: IPvAnyAddress | None = None
     username: str | None = Field(default=None, max_length=150)
 
 
-class AlertFacts(BaseModel):
-    """The part of an alert that a provider may see."""
+class EventFacts(BaseModel):
+    """The part of an event and its alert that a provider may see."""
 
-    alert_id: str
+    event_id: str
+    alert_id: str | None = None
     title: str
-    description: str | None = None
-    alert_type: str
+    event_type: str
     severity: Severity
-    status: Status
-    risk_score: float
+    risk_score: int
+    confidence: float | None = None
+    status: Status | None = None
+    is_false_positive: bool = False
     source_ip: str | None = None
     username: str | None = None
-    is_false_positive: bool = False
-    evidence: Any = None
-    created_at: datetime
+    first_seen: datetime
+    last_seen: datetime
+    event_count: int
+    reasons: list[dict[str, Any]] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
 
 
 class IpRisk(BaseModel):
     source_ip: str
-    alert_count: int
-    max_risk_score: float
+    event_count: int
+    max_risk_score: int
 
 
 class QueryResult(BaseModel):
-    """Rows found for a plan. ``total`` counts every match, ``alerts`` holds only the top ones."""
+    """Rows found for a plan. ``total`` counts every match, ``events`` holds only the top ones."""
 
     plan: QueryPlan
     total: int = 0
     by_severity: dict[Severity, int] = Field(default_factory=dict)
-    alerts: list[AlertFacts] = Field(default_factory=list)
+    events: list[EventFacts] = Field(default_factory=list)
     top_ips: list[IpRisk] = Field(default_factory=list)
 
 
-class Task(StrEnum):
-    EXPLAIN = "explain"
-    RISK = "risk"
-    REMEDIATION = "remediation"
-    SUMMARY = "summary"
+class QueryAnswer(BaseModel):
+    answer: str = Field(min_length=1)
 
 
-class ChatTurn(BaseModel):
+class Analysis(BaseModel):
+    summary: str = Field(min_length=1)
+    explanation: str = Field(min_length=1)
+    risk_assessment: str = Field(min_length=1)
+    recommendations: list[str] = Field(min_length=1, max_length=10)
+
+
+class Turn(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(max_length=20_000)
 
 
-class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2_000)
-    history: list[ChatTurn] = Field(default_factory=list, max_length=10)
-
-
-class AnalysisRequest(BaseModel):
-    task: Task
+class QueryRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2_000)
+    history: list[Turn] = Field(default_factory=list, max_length=10, description="同一段對話先前的內容")
 
 
 class AiStatus(BaseModel):
@@ -95,11 +104,18 @@ class AiStatus(BaseModel):
 
 
 class AiSource(BaseModel):
-    alert_id: str
+    event_id: str
+    alert_id: str | None
     title: str
     severity: Severity
 
 
-class AiAnswer(AiStatus):
+class QueryResponse(AiStatus):
     answer: str
-    sources: list[AiSource] = Field(default_factory=list)
+    filters: QueryPlan
+    event_ids: list[str]
+    sources: list[AiSource]
+
+
+class AnalysisResponse(AiStatus, Analysis):
+    pass
