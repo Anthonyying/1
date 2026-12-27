@@ -53,9 +53,9 @@ class RealtimeHub:
                         message = await pubsub.get_message(timeout=1)
                         if message:
                             self._broadcast(message["data"])
-            except (RedisError, OSError):
+            except (RedisError, OSError) as exc:
                 self.subscribed.clear()
-                log.warning("realtime_subscription_lost", retry_seconds=delay, exc_info=True)
+                log.warning("realtime_subscription_lost", retry_seconds=delay, error=str(exc))
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, 30)
 
