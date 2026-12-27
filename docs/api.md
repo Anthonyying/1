@@ -1,6 +1,6 @@
 # API 契約
 
-基底路徑為 `/api/v1`。後端完成後，FastAPI 會在 `/api/v1/docs` 提供依程式碼產生的完整文件；本文件是各模組並行開發的共同約定。
+基底路徑為 `/api/v1`。FastAPI 在 `/api/v1/docs` 提供依程式碼產生的完整文件（頁面需要連到 cdn.jsdelivr.net）；本文件是各模組並行開發的共同約定。
 
 ## 共同規則
 
@@ -28,6 +28,7 @@
 | 429 | `rate_limited`，附 `Retry-After` |
 | 502 | `llm_unavailable` |
 | 500 | `internal_error`，不含內部細節 |
+| 503 | `service_unavailable`，PostgreSQL 或 Redis 無法連線 |
 
 ## 端點
 
@@ -42,7 +43,7 @@
 | `POST /auth/logout` | 登入 | 撤銷目前的 token |
 | `GET /auth/me` | 登入 | 目前使用者 |
 | `POST /auth/change-password` | 登入 | 需提供舊密碼；成功後所有既有 token 失效 |
-| `GET /users`、`POST /users` | 管理員 | 列表、建立 |
+| `GET /users`、`POST /users` | 管理員 | 列表、建立：`{username, display_name, password, role?}`，密碼至少 12 個字元 |
 | `GET /users/assignable` | 登入 | 可指派的啟用中使用者，只含 `id` 與 `display_name` |
 | `PATCH /users/{id}` | 管理員 | 修改角色、顯示名稱、啟用狀態或重設密碼；不可停用或降級最後一位管理員 |
 | `GET /audit-logs` | 管理員 | 篩選：`actor_id`、`action`、`from`、`to` |
@@ -63,11 +64,15 @@
 | --- | --- | --- |
 | `GET /events`、`GET /events/{id}` | 登入 | 篩選：`event_type`、`severity`（可重複）、`source_ip`、`username`、`q`、`from`、`to` |
 | `GET /events/{id}/logs` | 登入 | 證據日誌 |
-| `GET /alerts`、`GET /alerts/{id}` | 登入 | 事件篩選條件，加上 `status`（可重複）、`assignee_id`、`is_false_positive` |
+| `GET /alerts`、`GET /alerts/{id}` | 登入 | 事件篩選條件，加上 `status`（可重複）、`assignee_id`、`is_false_positive`；`sort` 可為 `created_at`（預設遞減）、`updated_at`、`last_seen`、`risk_score`、`status`，前加 `-` 為遞減 |
 | `PATCH /alerts/{id}` | 登入 | `{status?, assignee_id?}` |
 | `PUT /alerts/{id}/false-positive` | 登入 | `{value, reason}` |
-| `GET /alerts/{id}/notes`、`POST /alerts/{id}/notes` | 登入 | 處理紀錄 |
+| `GET /alerts/{id}/notes`、`POST /alerts/{id}/notes` | 登入 | 處理紀錄；新增時送出 `{body}` |
 | `GET /risk/entities` | 登入 | `entity_type=ip` 或 `user`，依分數排序 |
+
+`from` 與 `to` 在日誌比對 `occurred_at`，在事件比對 `last_seen`，在警報比對 `created_at`。
+
+警報回應包含警報本身的欄位（`id`、`event_id`、`status`、`is_false_positive`、`assignee`、`created_at`、`updated_at`、`resolved_at`），並展開所屬事件的 `event_type`、`detector`、`rule_id`、`title`、`severity`、`risk_score`、`confidence`、`source_ip`、`username`、`first_seen`、`last_seen`、`event_count`、`reasons`、`mitre_technique`。`assignee` 與處理紀錄的 `author` 為 `{id, display_name}` 或 `null`。
 
 警報狀態轉換：
 
@@ -78,7 +83,7 @@
 | `resolved` | `investigating`、`closed` |
 | `closed` | `investigating`（僅管理員） |
 
-標記誤報會將警報設為 `closed`，並使事件不再計入實體風險。取消標記時改回 `investigating`。
+標記誤報會將警報設為 `closed`，並使事件不再計入實體風險。取消標記時改回 `investigating`。仍標記為誤報的警報不能以 `PATCH` 變更狀態。
 
 ### 儀表板
 

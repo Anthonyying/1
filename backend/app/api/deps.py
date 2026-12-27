@@ -1,4 +1,6 @@
 import uuid
+from contextlib import suppress
+from ipaddress import ip_address
 from typing import Annotated
 
 import structlog
@@ -64,8 +66,13 @@ Admin = Annotated[CurrentUser, Depends(require_admin)]
 
 
 async def get_request_info(request: Request) -> RequestInfo:
+    ip = None
+    if request.client:
+        # 經由 Unix socket 等方式連入時，host 可能不是 IP
+        with suppress(ValueError):
+            ip = str(ip_address(request.client.host))
     return RequestInfo(
-        ip=request.client.host if request.client else None,
+        ip=ip,
         request_id=structlog.contextvars.get_contextvars().get("request_id"),
     )
 

@@ -113,6 +113,7 @@ test('saves status, note and false positive mark', async ({ page }) => {
   await detail.getByRole('button', { name: '標記為誤報' }).click()
   await expect(detail.getByRole('button', { name: '取消誤報標記' })).toBeVisible()
   await expect(detail.getByLabel('處理狀態')).toHaveValue('closed')
+  await expect(detail.getByLabel('處理狀態')).toBeDisabled()
 
   await page.reload()
   await detail.getByRole('button', { name: '取消誤報標記' }).click()

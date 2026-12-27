@@ -119,7 +119,7 @@ export function AlertDetail({ id, onClose }: { id: string; onClose: () => void }
   }
 
   const item = alert.data
-  const choices = item && user ? nextStatuses(item.status, user.role) : []
+  const choices = item && user && !item.is_false_positive ? nextStatuses(item.status, user.role) : []
   const saving = setStatus.isPending || setFalsePositive.isPending
   const problem = setStatus.error ?? setFalsePositive.error
   return (
@@ -207,7 +207,13 @@ export function AlertDetail({ id, onClose }: { id: string; onClose: () => void }
                 ))}
               </select>
             </label>
-            {choices.length === 0 && <p className="text-muted">已關閉的警報只有管理員能重新開啟。</p>}
+            {choices.length === 0 && (
+              <p className="text-muted">
+                {item.is_false_positive
+                  ? '要變更狀態，請先取消誤報標記。'
+                  : '已關閉的警報只有管理員能重新開啟。'}
+              </p>
+            )}
             <FalsePositive
               key={String(item.is_false_positive)}
               alert={item}

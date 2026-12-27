@@ -4,7 +4,12 @@
 
 ## 目前狀態
 
-專案處於架構設計階段。目前可啟動 PostgreSQL、Redis 與一個前端入口頁。後端、日誌分析、偵測與儀表板尚未實作。
+已完成：
+
+- 後端：登入登出、角色權限、使用者管理、審計日誌、日誌與事件查詢、警報處理與即時通知
+- 網頁：監控儀表板、警報管理與 AI 助手
+
+尚未完成：日誌匯入、威脅偵測、選取日誌的 AI 分析與報告。在偵測功能接上之前，事件與警報列表會是空的。
 
 ## 啟動
 
@@ -15,7 +20,16 @@
 docker compose up -d --build
 ```
 
-開啟 <http://localhost:8080>。後端加入前，頁面會顯示「無法連線」。
+後端啟動時會自動套用資料庫遷移，並以 `.env` 的 `ADMIN_USERNAME` 與 `ADMIN_PASSWORD` 建立管理員。
+
+- 網頁：<http://localhost:8080>
+- API 文件：<http://localhost:8080/api/v1/docs>
+
+寫入合成示範日誌（可重複執行，不會重複寫入）：
+
+```sh
+docker compose exec backend python -m app.cli seed-demo
+```
 
 Windows 請在 Git Bash 或 WSL 執行腳本，或自行將 `.env.example` 複製為 `.env` 並填入空白的密碼欄位。
 
@@ -42,14 +56,7 @@ cd ../frontend && npm run build && npm run preview &
 E2E_PASSWORD=<管理員密碼> npm run e2e
 ```
 
-### 儀表板與 AI 的整合測試
-
-需要 PostgreSQL 與 Redis。資料庫會被清空，名稱必須以 `_test` 結尾；沒有設定網址時會略過這些測試。
-
-```sh
-cd backend
-TEST_DATABASE_URL=postgresql+asyncpg://… TEST_REDIS_URL=redis://… uv run pytest
-```
+後端的單元與整合測試見 [backend/README.md](backend/README.md)。
 
 ## AI 助手
 

@@ -5,7 +5,7 @@
 | 威脅 | 對策 |
 | --- | --- |
 | 密碼猜測 | Argon2id 雜湊；同一帳號加 IP 在 15 分鐘內失敗 5 次即回 429；帳號不存在時仍執行雜湊比對，回應相同 |
-| token 遭竊 | 60 分鐘到期；登出時將 `jti` 寫入 Redis 撤銷清單；改密碼會更新 `token_valid_after`，使舊 token 全部失效 |
+| token 遭竊 | 60 分鐘到期；登出時將 `jti` 寫入 Redis 撤銷清單；改密碼、重設密碼或變更啟用狀態會更新 `token_valid_after`，使舊 token 全部失效 |
 | 權限提升 | 每個請求由資料庫讀取角色與啟用狀態，不採信 JWT 內容；後端逐端點檢查，前端隱藏按鈕只是使用體驗 |
 | 日誌內含惡意 HTML | React 預設跳脫，禁止 `dangerouslySetInnerHTML`；ECharts 提示框的自訂格式必須跳脫；CSP 禁止行內腳本 |
 | SQL 注入 | 只用 SQLAlchemy 參數化查詢；LLM 不產生 SQL |
@@ -20,7 +20,7 @@
 - JWT 使用 HS256，驗證時固定演算法，並檢查 `exp`、`iat`、`sub`、`jti`。
 - `JWT_SECRET` 少於 32 位元組時，後端拒絕啟動。
 - 撤銷清單的 TTL 等於 token 剩餘時間。Redis 無法連線時拒絕請求，而不是略過檢查。
-- `token_valid_after` 與 `iat` 比較時須注意精度：`iat` 以秒為單位，因此寫入前將 `token_valid_after` 捨去到整秒，並以 `iat < token_valid_after` 判定失效。改密碼同一秒內簽發的舊 token 由撤銷目前 `jti` 處理。
+- `iat` 保留小數秒（RFC 7519 允許），並以 `iat < token_valid_after` 判定失效，因此同一秒內簽發的舊 token 也會失效。登入時的 `iat` 取自驗證密碼之前，避免與改密碼同時發生的登入取得有效 token。
 - 前端將 token 存在 `sessionStorage`。取捨是 XSS 可讀取 token，以 CSP 與短效期降低風險；好處是不使用 cookie，因此沒有 CSRF 問題。
 - WebSocket token 放在第一則訊息，不放在 URL，避免留在存取日誌。
 - `INGEST_API_KEY` 以固定時間比較，只能用於 `POST /ingest/logs`。留空時停用此通道。
