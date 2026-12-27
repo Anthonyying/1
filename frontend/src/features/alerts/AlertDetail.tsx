@@ -19,7 +19,7 @@ function describe(note: AlertNote): string | null {
     case 'status_change':
       return `狀態從「${nameOf(note.old_value)}」改為「${nameOf(note.new_value)}」`
     case 'assignment':
-      return note.new_value ? '變更了負責人' : '移除了負責人'
+      return note.new_value ? `負責人改為「${note.new_value}」` : '移除了負責人'
     case 'false_positive':
       return note.new_value === 'true' ? '標記為誤報' : '取消誤報標記'
     default:

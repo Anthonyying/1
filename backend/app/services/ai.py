@@ -1,14 +1,16 @@
 """Connects questions to stored events: plan, query with fixed SQL, answer, and keep a record."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from fastapi.concurrency import run_in_threadpool
+from redis.asyncio import Redis
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.base import LLMProvider
+from app.ai.base import LLMError, LLMProvider
 from app.ai.schemas import (
     AiSource,
     AnalysisResponse,
@@ -20,11 +22,41 @@ from app.ai.schemas import (
     QueryResponse,
     QueryResult,
 )
+from app.core.errors import AppError, not_found
 from app.models import AiAnalysis, Alert, AlertNote, SecurityEvent
 
 EVENT_LIMIT = 10
 IP_LIMIT = 5
 NOTE_LIMIT = 20
+REQUESTS_PER_MINUTE = 10
+
+
+def describe(provider: LLMProvider) -> dict[str, Any]:
+    return {"provider": provider.name, "model": provider.model, "is_mock": provider.is_mock}
+
+
+async def _limit_rate(redis: Redis, user_id: UUID) -> None:
+    key = f"ai:requests:{user_id}"
+    async with redis.pipeline(transaction=True) as pipe:
+        pipe.incr(key)
+        pipe.expire(key, 60, nx=True)
+        used, _ = await pipe.execute()
+    if used > REQUESTS_PER_MINUTE:
+        retry_after = max(await redis.ttl(key), 1)
+        raise AppError(
+            429,
+            "rate_limited",
+            f"每分鐘最多使用 AI {REQUESTS_PER_MINUTE} 次，請在 {retry_after} 秒後再試",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+async def _ask[T](method: Callable[..., T], *args: Any) -> T:
+    """Providers block, so they run in a thread."""
+    try:
+        return await run_in_threadpool(method, *args)
+    except LLMError as error:
+        raise AppError(502, "llm_unavailable", error.message) from error
 
 
 def _facts(event: SecurityEvent, alert: Alert | None, notes: list[str] | None = None) -> EventFacts:
@@ -77,7 +109,10 @@ async def run_plan(db: AsyncSession, plan: QueryPlan) -> QueryResult:
             .order_by(top_score.desc(), func.count().desc(), SecurityEvent.source_ip)
             .limit(IP_LIMIT)
         )
-        ips = [IpRisk(source_ip=str(ip), event_count=count, max_risk_score=score) for ip, count, score in rows]
+        ips = [
+            IpRisk(source_ip=str(ip), event_count=count, max_risk_score=score)
+            for ip, count, score in rows
+        ]
         return QueryResult(plan=plan, top_ips=ips)
 
     counts = await db.execute(
@@ -103,21 +138,26 @@ async def run_plan(db: AsyncSession, plan: QueryPlan) -> QueryResult:
 
 
 async def answer_question(
-    db: AsyncSession, provider: LLMProvider, user_id: UUID, request: QueryRequest
+    db: AsyncSession, redis: Redis, provider: LLMProvider, user_id: UUID, request: QueryRequest
 ) -> QueryResponse:
-    # Providers block, so they run in a thread; and the connection is released while they think.
-    await db.rollback()
-    plan = await run_in_threadpool(provider.plan_query, request.question, request.history)
+    await _limit_rate(redis, user_id)
+    await db.rollback()  # Release the connection while the model thinks.
+    plan = await _ask(provider.plan_query, request.question, request.history)
     result = await run_plan(db, plan)
     await db.rollback()
-    answer = await run_in_threadpool(provider.answer, request.question, request.history, result)
+    answer = await _ask(provider.answer, request.question, request.history, result)
     response = QueryResponse(
-        **_provider(provider),
+        **describe(provider),
         answer=answer,
         filters=plan,
         event_ids=[event.event_id for event in result.events],
         sources=[
-            AiSource(event_id=event.event_id, alert_id=event.alert_id, title=event.title, severity=event.severity)
+            AiSource(
+                event_id=event.event_id,
+                alert_id=event.alert_id,
+                title=event.title,
+                severity=event.severity,
+            )
             for event in result.events
         ],
     )
@@ -126,8 +166,9 @@ async def answer_question(
 
 
 async def analyze_event(
-    db: AsyncSession, provider: LLMProvider, user_id: UUID, event_id: UUID
-) -> AnalysisResponse | None:
+    db: AsyncSession, redis: Redis, provider: LLMProvider, user_id: UUID, event_id: UUID
+) -> AnalysisResponse:
+    await _limit_rate(redis, user_id)
     row = (
         await db.execute(
             select(SecurityEvent, Alert)
@@ -136,7 +177,7 @@ async def analyze_event(
         )
     ).one_or_none()
     if row is None:
-        return None
+        raise not_found("安全事件")
     event, alert = row
     notes: list[str] = []
     if alert:
@@ -149,14 +190,10 @@ async def analyze_event(
         notes = list(found)
     facts = _facts(event, alert, notes)
     await db.rollback()
-    analysis = await run_in_threadpool(provider.analyze, facts)
-    response = AnalysisResponse(**_provider(provider), **analysis.model_dump())
+    analysis = await _ask(provider.analyze, facts)
+    response = AnalysisResponse(**describe(provider), **analysis.model_dump())
     await _record(db, provider, user_id, "event", event_id, {"event_id": str(event_id)}, response)
     return response
-
-
-def _provider(provider: LLMProvider) -> dict[str, Any]:
-    return {"provider": provider.name, "model": provider.model, "is_mock": provider.is_mock}
 
 
 async def _record(

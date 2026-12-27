@@ -9,6 +9,9 @@ import { formatNumber, formatTime, hoursAgo } from '../../lib/format'
 import { eventTypeLabel, severityLabel, statusLabel } from '../../lib/labels'
 import { AlertDetail } from './AlertDetail'
 
+/** The API matches text against titles and accounts, and addresses exactly. */
+const isIp = (text: string) => /^(\d{1,3}(\.\d{1,3}){3}|[\da-f]*:[\da-f:.]+)$/i.test(text)
+
 const PAGE_SIZE = 20
 const SORTS = [
   { value: '-created_at', label: '最新優先' },
@@ -98,11 +101,10 @@ export function AlertsPage() {
   const page = Math.max(1, Number(params.get('page')) || 1)
   const period = params.get('period') ?? ''
   const filters = {
-    q,
+    ...(isIp(q) ? { source_ip: q } : { q }),
     severity: params.getAll('severity'),
     status: params.getAll('status'),
     event_type: params.get('event_type') ?? undefined,
-    source_ip: params.get('source_ip') ?? undefined,
     is_false_positive: params.get('false_positive') ?? undefined,
     sort: params.get('sort') ?? '-created_at',
     page,
@@ -129,7 +131,7 @@ export function AlertsPage() {
           <input
             type="search"
             aria-label="搜尋警報"
-            placeholder="搜尋標題、IP 或帳號"
+            placeholder="搜尋標題、帳號或完整 IP"
             className="field sm:w-80"
             value={search}
             onChange={(event) => setSearch(event.target.value)}

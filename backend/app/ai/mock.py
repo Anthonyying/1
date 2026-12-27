@@ -16,7 +16,12 @@ from app.ai.schemas import (
     Turn,
 )
 
-SEVERITY_LABELS: dict[Severity, str] = {"critical": "嚴重", "high": "高", "medium": "中", "low": "低"}
+SEVERITY_LABELS: dict[Severity, str] = {
+    "critical": "嚴重",
+    "high": "高",
+    "medium": "中",
+    "low": "低",
+}
 STATUS_LABELS: dict[Status, str] = {
     "open": "待處理",
     "investigating": "調查中",
@@ -45,7 +50,9 @@ _URGENCY: dict[Severity, str] = {
     "medium": "請排入近期調查。",
     "low": "持續觀察即可。",
 }
-_IP = re.compile(r"(?<![\w.:])(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]*:[0-9a-f:]+)(?![\w:])", re.IGNORECASE)
+_IP = re.compile(
+    r"(?<![\w.:])(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]*:[0-9a-f:]+)(?![\w:])", re.IGNORECASE
+)
 
 
 def _find_ip(text: str) -> str | None:
@@ -58,11 +65,19 @@ def _find_ip(text: str) -> str | None:
 
 
 def _find_hours(text: str) -> int | None:
-    match = re.search(r"(\d{1,4}|[一二兩三四五六七十])\s*個?\s*(小時|天|日|週|周|星期|hours?|days?|weeks?)", text)
+    match = re.search(
+        r"(\d{1,4}|[一二兩三四五六七十])\s*個?\s*(小時|天|日|週|周|星期|hours?|days?|weeks?)", text
+    )
     if match:
         amount = int(match[1]) if match[1].isdigit() else _NUMBERS[match[1]]
         unit = match[2]
-        factor = 1 if unit.startswith(("小時", "hour")) else 24 if unit.startswith(("天", "日", "day")) else 168
+        factor = (
+            1
+            if unit.startswith(("小時", "hour"))
+            else 24
+            if unit.startswith(("天", "日", "day"))
+            else 168
+        )
         return min(max(1, amount * factor), 24 * 365)
     if re.search(r"今天|今日|today", text):
         return 24
@@ -80,13 +95,19 @@ class MockProvider(LLMProvider):
 
     def plan_query(self, question: str, history: list[Turn]) -> QueryPlan:
         text = question.lower()
-        types = [key for key, book in PLAYBOOKS.items() if any(word in text for word in book.keywords)]
-        severities = [level for level, pattern in _SEVERITY_PATTERNS.items() if re.search(pattern, text)]
+        types = [
+            key for key, book in PLAYBOOKS.items() if any(word in text for word in book.keywords)
+        ]
+        severities = [
+            level for level, pattern in _SEVERITY_PATTERNS.items() if re.search(pattern, text)
+        ]
         statuses: list[Status]
         if re.search(_UNRESOLVED, text):
             statuses = ["open", "investigating"]
         else:
-            statuses = [status for status, pattern in _STATUS_PATTERNS.items() if re.search(pattern, text)]
+            statuses = [
+                status for status, pattern in _STATUS_PATTERNS.items() if re.search(pattern, text)
+            ]
         source_ip = _find_ip(text)
 
         intent = Intent.ALERTS
@@ -124,7 +145,9 @@ class MockProvider(LLMProvider):
         )
         state = f"目前{STATUS_LABELS[event.status]}" if event.status else "尚未建立警報"
         handled = f"，已有 {len(event.notes)} 筆處理紀錄" if event.notes else ""
-        reasons = [_inline(reason["description"]) for reason in event.reasons if reason.get("description")]
+        reasons = [
+            _inline(reason["description"]) for reason in event.reasons if reason.get("description")
+        ]
         return Analysis(
             summary=(
                 f"{_inline(event.title)}（{book.label}）。{source + '，' if source else ''}"
@@ -139,7 +162,10 @@ class MockProvider(LLMProvider):
                     f"也可能是正常情況：{book.benign}",
                 ]
             ),
-            risk_assessment=f"風險等級為{severity}，分數 {event.risk_score}（滿分 100）。{_URGENCY[event.severity]}",
+            risk_assessment=(
+                f"風險等級為{severity}，分數 {event.risk_score}（滿分 100）。"
+                f"{_URGENCY[event.severity]}"
+            ),
             recommendations=[*book.contain, *book.prevent],
         )
 
@@ -148,7 +174,9 @@ class MockProvider(LLMProvider):
         parts = []
         if plan.hours:
             parts.append(
-                f"過去 {plan.hours // 24} 天" if plan.hours > 24 and plan.hours % 24 == 0 else f"過去 {plan.hours} 小時"
+                f"過去 {plan.hours // 24} 天"
+                if plan.hours > 24 and plan.hours % 24 == 0
+                else f"過去 {plan.hours} 小時"
             )
         if plan.source_ip:
             parts.append(f"來源為 {plan.source_ip}")
@@ -157,28 +185,37 @@ class MockProvider(LLMProvider):
         if plan.severities:
             parts.append("等級為" + "或".join(SEVERITY_LABELS[level] for level in plan.severities))
         if plan.event_types:
-            parts.append("類型為" + "或".join(playbook_for(kind).label for kind in plan.event_types))
+            parts.append(
+                "類型為" + "或".join(playbook_for(kind).label for kind in plan.event_types)
+            )
         return "、".join(parts) or "所有時間"
 
     def _alerts(self, result: QueryResult) -> str:
         scope = self._scope(result.plan)
         if result.total == 0:
-            return f"查詢條件：{scope}。\n\n沒有符合的事件（不含已標記的誤報）。可以放寬時間範圍或等級再問一次。"
+            return (
+                f"查詢條件：{scope}。\n\n沒有符合的事件（不含已標記的誤報）。"
+                "可以放寬時間範圍或等級再問一次。"
+            )
         levels = "、".join(
             f"{label} {result.by_severity[level]} 個"
             for level, label in SEVERITY_LABELS.items()
             if result.by_severity.get(level)
         )
         lines = [
-            f"- **{_inline(event.title)}**：{SEVERITY_LABELS[event.severity]}，風險 {event.risk_score}，"
+            f"- **{_inline(event.title)}**：{SEVERITY_LABELS[event.severity]}，"
+            f"風險 {event.risk_score}，"
             f"{STATUS_LABELS[event.status] if event.status else '尚未建立警報'}"
             + (f"，來源 {_inline(event.source_ip)}" if event.source_ip else "")
             for event in result.events
         ]
-        heading = "全部列在下面" if result.total <= len(lines) else f"以下是風險最高的 {len(lines)} 個"
+        heading = (
+            "全部列在下面" if result.total <= len(lines) else f"以下是風險最高的 {len(lines)} 個"
+        )
         first = playbook_for(result.events[0].event_type)
         return (
-            f"查詢條件：{scope}。\n\n共有 **{result.total}** 個事件（{levels}），不含已標記的誤報。{heading}：\n\n"
+            f"查詢條件：{scope}。\n\n共有 **{result.total}** 個事件（{levels}），"
+            f"不含已標記的誤報。{heading}：\n\n"
             + "\n".join(lines)
             + f"\n\n建議先處理第一個：{first.contain[0]}"
         )
@@ -188,7 +225,8 @@ class MockProvider(LLMProvider):
         if not result.top_ips:
             return f"查詢條件：{scope}。\n\n沒有找到帶有來源 IP 的事件。"
         lines = [
-            f"{index}. **{_inline(row.source_ip)}**：最高風險 {row.max_risk_score}，共 {row.event_count} 個事件"
+            f"{index}. **{_inline(row.source_ip)}**：最高風險 {row.max_risk_score}，"
+            f"共 {row.event_count} 個事件"
             for index, row in enumerate(result.top_ips, start=1)
         ]
         return (
@@ -202,13 +240,15 @@ class MockProvider(LLMProvider):
             topics = "、".join(book.label for book in PLAYBOOKS.values())
             return (
                 "模擬模式只能依固定的處理手冊回答，沒辦法回答這個問題。\n\n"
-                f"可以問我這些威脅的意義和處理方式：{topics}。也可以查詢警報，例如「過去 24 小時有哪些嚴重警報？」"
+                f"可以問我這些威脅的意義和處理方式：{topics}。"
+                "也可以查詢事件，例如「過去 24 小時有哪些嚴重事件？」"
             )
         parts = []
         for kind in plan.event_types:
             book = playbook_for(kind)
             parts.append(
-                f"### {book.label}\n\n{book.meaning}\n\n{self._steps(book.contain, book.prevent)}\n\n**先排除正常情況：** {book.benign}"
+                f"### {book.label}\n\n{book.meaning}\n\n"
+                f"{self._steps(book.contain, book.prevent)}\n\n**先排除正常情況：** {book.benign}"
             )
         return "\n\n".join(parts)
 

@@ -50,7 +50,9 @@ class StructuredLLMProvider(LLMProvider):
 
     def plan_query(self, question: str, history: list[Turn]) -> QueryPlan:
         return self.complete(
-            system=prompts.PLANNER, user=prompts.plan_prompt(question, history), response_model=QueryPlan
+            system=prompts.PLANNER,
+            user=prompts.plan_prompt(question, history),
+            response_model=QueryPlan,
         )
 
     def answer(self, question: str, history: list[Turn], result: QueryResult) -> str:
@@ -58,4 +60,6 @@ class StructuredLLMProvider(LLMProvider):
         return self.complete(system=prompts.ANALYST, user=user, response_model=QueryAnswer).answer
 
     def analyze(self, event: EventFacts) -> Analysis:
-        return self.complete(system=prompts.ANALYST, user=prompts.analysis_prompt(event), response_model=Analysis)
+        return self.complete(
+            system=prompts.ANALYST, user=prompts.analysis_prompt(event), response_model=Analysis
+        )

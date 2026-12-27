@@ -1,4 +1,7 @@
-"""Masks credentials before log text leaves the platform. Best effort: patterns cannot catch everything."""
+"""Masks credentials before log text leaves the platform.
+
+Best effort: patterns cannot catch everything.
+"""
 
 import re
 from typing import Any
@@ -7,7 +10,9 @@ MASK = "[已遮蔽]"
 _PATTERNS = (
     # Authorization headers, whatever the scheme
     (
-        re.compile(r"(?i)\b(authorization[\"']?\s*[:=]\s*[\"']?)(?:(?:bearer|basic|digest|token)\s+)?[^\s\"',;]+"),
+        re.compile(
+            r"(?i)\b(authorization[\"']?\s*[:=]\s*[\"']?)(?:(?:bearer|basic|digest|token)\s+)?[^\s\"',;]+"
+        ),
         rf"\1{MASK}",
     ),
     (re.compile(r"(?i)\b(bearer\s+)[\w.~+/=-]{8,}"), rf"\1{MASK}"),

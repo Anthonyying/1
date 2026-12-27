@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class LLMSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="LLM_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="LLM_", extra="ignore")
 
     provider: str = "mock"
     api_key: SecretStr = SecretStr("")
@@ -38,7 +38,9 @@ def _openai_compatible(settings: LLMSettings) -> LLMProvider:
     if not settings.base_url or not settings.model:
         raise ValueError("LLM_PROVIDER=openai_compatible needs LLM_BASE_URL and LLM_MODEL")
     return OpenAICompatibleProvider(
-        base_url=settings.base_url, model=settings.model, api_key=settings.api_key.get_secret_value()
+        base_url=settings.base_url,
+        model=settings.model,
+        api_key=settings.api_key.get_secret_value(),
     )
 
 
@@ -53,7 +55,9 @@ def build_provider(settings: LLMSettings) -> LLMProvider:
     if name == "mock":
         return MockProvider()
     if name not in PROVIDERS:
-        raise ValueError(f"Unknown LLM_PROVIDER {name!r}. Use mock or one of: {', '.join(PROVIDERS)}")
+        raise ValueError(
+            f"Unknown LLM_PROVIDER {name!r}. Use mock or one of: {', '.join(PROVIDERS)}"
+        )
     # A self-hosted server may need no key, so only the hosted service falls back to mock mode here.
     if name == "anthropic" and not settings.api_key.get_secret_value().strip():
         logger.warning("LLM_PROVIDER is anthropic but LLM_API_KEY is empty: using mock mode")

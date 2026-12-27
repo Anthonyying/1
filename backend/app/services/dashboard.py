@@ -34,7 +34,9 @@ async def summary(db: AsyncSession, start: datetime, end: datetime) -> dict[str,
         .where(_events_between(start, end))
         .group_by(SecurityEvent.severity)
     )
-    by_severity = dict.fromkeys(get_args(Severity), 0) | {severity: count for severity, count in rows}
+    by_severity = dict.fromkeys(get_args(Severity), 0) | {
+        severity: count for severity, count in rows
+    }
     previous = await db.scalar(
         select(func.count(SecurityEvent.id))
         .outerjoin(Alert, Alert.event_id == SecurityEvent.id)
@@ -50,7 +52,9 @@ async def summary(db: AsyncSession, start: datetime, end: datetime) -> dict[str,
         )
     ).one()
     logs = await db.scalar(
-        select(func.count(LogEntry.id)).where(LogEntry.occurred_at >= start, LogEntry.occurred_at < end)
+        select(func.count(LogEntry.id)).where(
+            LogEntry.occurred_at >= start, LogEntry.occurred_at < end
+        )
     )
     return {
         "total_events": sum(by_severity.values()),
@@ -70,14 +74,20 @@ async def _trend(
     values: dict[str, Any],
     where: ColumnElement[bool],
 ) -> dict[datetime, dict[str, int]]:
-    """Aggregate ``values`` per bucket. Buckets start at ``start``, so only the last can be partial."""
+    """Aggregate per bucket. Buckets start at ``start``, so only the last can be partial."""
     _, step = _interval(start, end)
     bucket = func.date_bin(step, column, start).label("bucket")
-    rows = await db.execute(select(bucket, *values.values()).where(column >= start, column < end, where).group_by(bucket))
+    rows = await db.execute(
+        select(bucket, *values.values())
+        .where(column >= start, column < end, where)
+        .group_by(bucket)
+    )
     return {row[0]: dict(zip(values, map(int, row[1:]), strict=True)) for row in rows}
 
 
-def _points(start: datetime, end: datetime, names: list[str], *found: dict[datetime, dict[str, int]]) -> dict[str, Any]:
+def _points(
+    start: datetime, end: datetime, names: list[str], *found: dict[datetime, dict[str, int]]
+) -> dict[str, Any]:
     name, step = _interval(start, end)
     points = []
     ts = start
@@ -96,7 +106,9 @@ async def traffic(db: AsyncSession, start: datetime, end: datetime) -> dict[str,
         "bytes_in": func.coalesce(func.sum(LogEntry.bytes_in), 0),
         "bytes_out": func.coalesce(func.sum(LogEntry.bytes_out), 0),
     }
-    found = await _trend(db, start, end, LogEntry.occurred_at, values, LogEntry.category.in_(("web", "network")))
+    found = await _trend(
+        db, start, end, LogEntry.occurred_at, values, LogEntry.category.in_(("web", "network"))
+    )
     return _points(start, end, list(values), found)
 
 
@@ -105,7 +117,9 @@ async def logins(db: AsyncSession, start: datetime, end: datetime) -> dict[str, 
         "success": func.count(case((LogEntry.outcome == "success", 1))),
         "failure": func.count(case((LogEntry.outcome == "failure", 1))),
     }
-    attempts = await _trend(db, start, end, LogEntry.occurred_at, values, LogEntry.action == "login")
+    attempts = await _trend(
+        db, start, end, LogEntry.occurred_at, values, LogEntry.action == "login"
+    )
     anomalous = await _trend(
         db,
         start,
@@ -114,7 +128,9 @@ async def logins(db: AsyncSession, start: datetime, end: datetime) -> dict[str, 
         {"anomalous": func.count()},
         and_(
             SecurityEvent.event_type == "anomalous_login",
-            ~select(Alert.id).where(Alert.event_id == SecurityEvent.id, Alert.is_false_positive).exists(),
+            ~select(Alert.id)
+            .where(Alert.event_id == SecurityEvent.id, Alert.is_false_positive)
+            .exists(),
         ),
     )
     return _points(start, end, [*values, "anomalous"], attempts, anomalous)
@@ -132,7 +148,9 @@ async def threat_types(db: AsyncSession, start: datetime, end: datetime) -> list
     return [{"event_type": kind, "count": total} for kind, total in rows]
 
 
-async def timeline(db: AsyncSession, start: datetime, end: datetime, limit: int) -> list[dict[str, Any]]:
+async def timeline(
+    db: AsyncSession, start: datetime, end: datetime, limit: int
+) -> list[dict[str, Any]]:
     rows = await db.execute(
         select(SecurityEvent, Alert.id, Alert.status)
         .outerjoin(Alert, Alert.event_id == SecurityEvent.id)

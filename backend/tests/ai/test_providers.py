@@ -60,7 +60,9 @@ def test_plan_is_parsed_from_structured_output():
     assert sent[0]["output_config"]["effort"] == "low"
 
 
-@pytest.mark.parametrize("bad", ['{"intent": "drop table"}', '{"hours": -1}', '{"sql": "SELECT 1"}'])
+@pytest.mark.parametrize(
+    "bad", ['{"intent": "drop table"}', '{"hours": -1}', '{"sql": "SELECT 1"}']
+)
 def test_plan_outside_the_schema_is_rejected(bad):
     provider, _ = make(message(bad))
     with pytest.raises(LLMError, match="格式不正確"):
@@ -103,18 +105,18 @@ def test_log_text_cannot_close_the_data_tag():
 def test_mock_is_the_default_and_the_fallback_without_a_key(monkeypatch):
     for name in ("LLM_PROVIDER", "LLM_API_KEY"):
         monkeypatch.delenv(name, raising=False)
-    assert build_provider(LLMSettings(_env_file=None)).is_mock
-    assert build_provider(LLMSettings(_env_file=None, provider="anthropic")).is_mock
+    assert build_provider(LLMSettings()).is_mock
+    assert build_provider(LLMSettings(provider="anthropic")).is_mock
 
 
 def test_provider_is_chosen_by_configuration():
-    provider = build_provider(LLMSettings(_env_file=None, provider="anthropic", api_key="k", model="m"))
+    provider = build_provider(LLMSettings(provider="anthropic", api_key="k", model="m"))
     assert (provider.name, provider.model, provider.is_mock) == ("anthropic", "m", False)
 
 
 def test_unknown_provider_fails_loudly():
     with pytest.raises(ValueError, match="Unknown LLM_PROVIDER"):
-        build_provider(LLMSettings(_env_file=None, provider="nope"))
+        build_provider(LLMSettings(provider="nope"))
 
 
 def test_schema_failure_is_not_used():
@@ -132,7 +134,11 @@ def test_openai_compatible_round_trip():
     seen = {}
 
     def handle(request):
-        seen.update(url=str(request.url), auth=request.headers["authorization"], body=json.loads(request.content))
+        seen.update(
+            url=str(request.url),
+            auth=request.headers["authorization"],
+            body=json.loads(request.content),
+        )
         return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "好"}'}}]})
 
     assert openai(handle).answer("x", [], QueryResult(plan=QueryPlan())) == "好"
@@ -157,7 +163,7 @@ def test_openai_compatible_errors():
 
 def test_openai_compatible_needs_a_url():
     with pytest.raises(ValueError, match="LLM_BASE_URL"):
-        build_provider(LLMSettings(_env_file=None, provider="openai_compatible"))
+        build_provider(LLMSettings(provider="openai_compatible"))
 
 
 @pytest.mark.parametrize(

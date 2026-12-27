@@ -45,8 +45,10 @@ test('keeps the session on reload and ends it on logout', async ({ page }) => {
 test('dashboard shows the numbers the API returned', async ({ page }) => {
   await login(page)
   const response = page.waitForResponse((r) => r.url().includes('/dashboard/summary'))
+  const trend = page.waitForResponse((r) => r.url().includes('/dashboard/logins'))
   await page.getByRole('button', { name: '30 天' }).click()
   const summary = await (await response).json()
+  expect((await (await trend).json()).points).toHaveLength(30)
   expect(summary.total_events).toBeGreaterThan(0)
   for (const level of ['critical', 'high', 'medium', 'low']) {
     await expect(page.getByTestId(`count-${level}`)).toHaveText(

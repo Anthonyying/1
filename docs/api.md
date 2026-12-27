@@ -86,13 +86,13 @@
 
 | 方法與路徑 | 回應 |
 | --- | --- |
-| `GET /dashboard/summary` | `{total_events, by_severity: {low, medium, high, critical}, open_alerts, log_count}` |
+| `GET /dashboard/summary` | `{total_events, previous_events, by_severity: {low, medium, high, critical}, open_alerts, open_critical_alerts, log_count}` |
 | `GET /dashboard/traffic` | `{interval, points: [{ts, requests, bytes_in, bytes_out}]}` |
 | `GET /dashboard/logins` | `{interval, points: [{ts, success, failure, anomalous}]}` |
 | `GET /dashboard/threat-types` | `[{event_type, count}]` |
-| `GET /dashboard/timeline` | 最近 50 筆事件 |
+| `GET /dashboard/timeline` | 最近的事件，預設 50 筆，`limit` 最多 500；含 `alert_id` 與 `alert_status`，沒有警報時為 `null` |
 
-`interval` 由後端依範圍決定：6 小時內為 `5m`，7 天內為 `1h`，其餘為 `1d`。沒有資料的時段必須補 0。
+`interval` 由後端依範圍決定：6 小時內為 `5m`，7 天內為 `1h`，其餘為 `1d`。沒有資料的時段必須補 0。時段從 `from` 起算；標記為誤報的事件不列入統計。`previous_events` 是前一段相同長度期間的事件數，`open_alerts` 不受時間範圍限制。
 
 ### AI
 
@@ -101,9 +101,9 @@
 | 方法與路徑 | 說明 |
 | --- | --- |
 | `GET /ai/status` | `{provider, model, is_mock}` |
-| `POST /ai/query` | `{question}`，回傳 `{answer, filters, event_ids, provider, is_mock}` |
-| `POST /ai/events/{id}/analysis` | 回傳 `{summary, explanation, risk_assessment, recommendations: [], provider, is_mock}` |
-| `POST /ai/logs/analysis` | `{log_ids}`，最多 50 筆，回應同上 |
+| `POST /ai/query` | `{question, history?}`，`history` 為同一段對話先前的內容，最多 10 則。回傳 `{answer, filters, event_ids, sources, provider, model, is_mock}` |
+| `POST /ai/events/{id}/analysis` | 回傳 `{summary, explanation, risk_assessment, recommendations: [], provider, model, is_mock}` |
+| `POST /ai/logs/analysis` | `{log_ids}`，最多 50 筆，回應同上。**尚未實作** |
 
 ### 報告
 

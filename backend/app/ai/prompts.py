@@ -51,7 +51,8 @@ def _data(payload: object) -> str:
 
 def _conversation(question: str, history: list[Turn]) -> str:
     earlier = "\n\n".join(
-        f"{'Operator' if turn.role == 'user' else 'Assistant'}: {redact(turn.content)}" for turn in history
+        f"{'Operator' if turn.role == 'user' else 'Assistant'}: {redact(turn.content)}"
+        for turn in history
     )
     return (f"Earlier in this conversation:\n\n{earlier}\n\n" if earlier else "") + (
         f"The operator's question: {redact(question)}"

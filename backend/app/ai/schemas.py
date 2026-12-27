@@ -11,7 +11,12 @@ Status = Literal["open", "investigating", "resolved", "closed"]
 
 
 EventType = Literal[
-    "brute_force", "anomalous_login", "suspicious_ip", "request_flood", "traffic_anomaly", "behavior_anomaly"
+    "brute_force",
+    "anomalous_login",
+    "suspicious_ip",
+    "request_flood",
+    "traffic_anomaly",
+    "behavior_anomaly",
 ]
 
 
@@ -94,7 +99,9 @@ class Turn(BaseModel):
 
 class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2_000)
-    history: list[Turn] = Field(default_factory=list, max_length=10, description="同一段對話先前的內容")
+    history: list[Turn] = Field(
+        default_factory=list, max_length=10, description="同一段對話先前的內容"
+    )
 
 
 class AiStatus(BaseModel):

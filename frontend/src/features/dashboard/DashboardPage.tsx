@@ -18,10 +18,12 @@ const RANGES = [
 
 const TIMELINE_LIMIT = 500
 
+/** Both ends are sent, so the range is an exact number of buckets with no sliver at the end. */
 function useDashboard<T>(name: string, hours: number, extra: Query = {}) {
   return useQuery({
     queryKey: ['dashboard', name, hours],
-    queryFn: () => request<T>(`/dashboard/${name}`, { query: { from: hoursAgo(hours), ...extra } }),
+    queryFn: () =>
+      request<T>(`/dashboard/${name}`, { query: { from: hoursAgo(hours), to: hoursAgo(0), ...extra } }),
     placeholderData: keepPreviousData,
     // Log volume changes without an alert, so poll as well as listening to the socket.
     refetchInterval: 30_000,

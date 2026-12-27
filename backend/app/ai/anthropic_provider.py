@@ -37,7 +37,7 @@ class AnthropicProvider(StructuredLLMProvider):
                 # The data is already gathered, so low effort answers well inside the timeout.
                 output_config={"effort": "low"},
                 output_format=response_model,
-                # If the safety classifiers decline a request, the API retries it on a fallback model.
+                # If the safety classifiers decline, the API retries on a fallback model.
                 betas=["server-side-fallback-2026-07-01"],
                 fallbacks="default",
             )
