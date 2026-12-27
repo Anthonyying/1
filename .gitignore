@@ -1,0 +1,36 @@
+# 機密與環境設定
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# 執行期產物（模型、報告、匯入檔）
+/data/
+/backend/var/
+*.log
+
+# 編輯器與系統
+.DS_Store
+.idea/
+.vscode/
