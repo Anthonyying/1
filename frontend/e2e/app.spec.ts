@@ -82,7 +82,9 @@ test('filters and searches alerts', async ({ page }) => {
 async function changeStatus(detail: Locator) {
   const status = detail.getByLabel('處理狀態')
   const current = await status.inputValue()
-  const options = await status.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value))
+  const options = await status
+    .locator('option')
+    .evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value))
   const next = options.find((value) => value !== current && value !== 'closed')!
   await status.selectOption(next)
   await expect(status).toBeEnabled()
