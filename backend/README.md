@@ -1,6 +1,6 @@
 # 後端
 
-FastAPI 後端的位置，目前尚無程式碼。
+FastAPI 後端的位置。目前已有日誌解析（`app/parsers/`）與威脅偵測（`app/detection/`），API 尚未加入。
 
 - 目錄與介面：[docs/modules.md](../docs/modules.md)
 - API 契約：[docs/api.md](../docs/api.md)
