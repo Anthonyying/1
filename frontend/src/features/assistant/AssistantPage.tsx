@@ -29,7 +29,10 @@ export function AssistantPage() {
       setDraft(question);
     },
   });
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [entries, ask.isPending]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise here, and an effect may only return a cleanup.
+    void end.current?.scrollIntoView({ block: "nearest" });
+  }, [entries, ask.isPending]);
 
   const send = (question: string) => {
     if (!question || ask.isPending) return;

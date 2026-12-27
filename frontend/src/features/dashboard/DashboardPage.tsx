@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { request } from "../../api/client";
 import { SEVERITIES, type Summary, type ThreatType, type Timeline, type TimelineItem, type Trend } from "../../api/types";
-import { axisStyle, Chart, tooltipStyle } from "../../components/Chart";
+import { axisStyle, Chart, timeAxis, tooltipStyle } from "../../components/Chart";
 import { SeverityBars, SeverityTag, StatusTag } from "../../components/Severity";
 import { Empty, ErrorNote, Loading } from "../../components/States";
 import { describeChange, formatNumber, formatTime } from "../../lib/format";
@@ -68,9 +68,9 @@ function TrendChart<K extends string>({ data, series, label }: {
 }) {
   const option = useMemo(() => ({
     grid: { left: 8, right: 16, top: 34, bottom: 4, containLabel: true },
-    legend: { top: 0, left: 0, icon: "roundRect", itemWidth: 14, itemHeight: 3, textStyle: { color: "#9fb0bd" } },
+    legend: { top: 0, left: 0, icon: "roundRect", itemWidth: 14, itemHeight: 3, itemGap: 24, textStyle: { color: "#9fb0bd" } },
     tooltip: { ...tooltipStyle, trigger: "axis" },
-    xAxis: { type: "time", ...axisStyle, splitLine: { show: false } },
+    xAxis: timeAxis,
     yAxis: { type: "value", minInterval: 1, ...axisStyle, axisLine: { show: false } },
     series: series.map(({ key, name, color }) => ({
       name, type: "line", showSymbol: false, symbolSize: 8, color, lineStyle: { width: 2 },
@@ -106,7 +106,7 @@ function TimelineChart({ data }: { data: Timeline }) {
       formatter: ({ data: point }: { data: { item: TimelineItem } }) =>
         [point.item.title, `${severityLabel[point.item.severity]}風險，${alertTypeLabel(point.item.alert_type)}`, formatTime(point.item.occurred_at), point.item.source_ip ?? ""].filter(Boolean).join("\n"),
     },
-    xAxis: { type: "time", min: data.start, max: data.end, ...axisStyle, splitLine: { show: false } },
+    xAxis: { ...timeAxis, min: data.start, max: data.end },
     yAxis: { type: "category", inverse: true, data: SEVERITIES.map((level) => severityLabel[level]), ...axisStyle, axisLine: { show: false }, axisLabel: { color: "#e6edf2", fontSize: 13 }, splitLine: { show: true, lineStyle: { color: "#23323e" } } },
     series: [{
       type: "scatter", symbol: "roundRect", symbolSize: [6, 26], cursor: "pointer",

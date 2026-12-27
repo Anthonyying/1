@@ -12,6 +12,13 @@ export const axisStyle = {
   axisLabel: { color: "#9fb0bd", fontSize: 12, hideOverlap: true },
   splitLine: { lineStyle: { color: "#23323e" } },
 };
+/** Plain strings avoid ECharts' larger "primary" label style. */
+export const timeAxis = {
+  ...axisStyle,
+  type: "time" as const,
+  splitLine: { show: false },
+  axisLabel: { ...axisStyle.axisLabel, formatter: { year: "{MM}/{dd}", month: "{MM}/{dd}", day: "{MM}/{dd}", hour: "{HH}:{mm}", minute: "{HH}:{mm}" } },
+};
 export const tooltipStyle = {
   backgroundColor: "#1f2d39",
   borderColor: "#2b3c4a",
@@ -47,7 +54,7 @@ export function Chart({ option, height, label, onSelect }: Props) {
   }, []);
   useEffect(() => {
     chart.current?.setOption(
-      { animation: !matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 300, textStyle: { fontFamily: "inherit" }, ...option },
+      { animation: !matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 300, textStyle: { fontFamily: getComputedStyle(document.body).fontFamily }, ...option },
       { notMerge: true },
     );
   }, [option]);
