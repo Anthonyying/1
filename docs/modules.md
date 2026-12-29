@@ -7,8 +7,9 @@ backend/
   pyproject.toml  Dockerfile  alembic.ini
   alembic/                資料庫遷移
   app/
+    cli.py                init 與 seed-demo 指令
     main.py               建立 FastAPI 應用、中介層與錯誤處理
-    core/                 設定、安全、日誌、Redis
+    core/                 設定、安全、日誌、Redis、共用列舉值
     db/                   engine 與 session
     models/               SQLAlchemy 模型
     schemas/              Pydantic 請求與回應

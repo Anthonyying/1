@@ -33,9 +33,7 @@ services:
       retries: 20
     networks: [internal]
 
-  # backend/Dockerfile 完成前以 profile 隔開；完成後移除 profiles 這一行即可一鍵啟動。
   backend:
-    profiles: ["app"]
     build: ./backend
     restart: unless-stopped
     environment:
@@ -51,6 +49,8 @@ services:
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # 後端沒有對外連接埠，只有 Nginx 能連入，而 Nginx 會覆寫來源 IP 標頭，因此可以信任。
+      FORWARDED_ALLOW_IPS: "*"
     volumes:
       - backend-var:/app/var
     depends_on:
