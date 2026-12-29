@@ -114,9 +114,22 @@
 
 | 方法與路徑 | 權限 | 說明 |
 | --- | --- | --- |
-| `GET /reports`、`GET /reports/{id}` | 登入 | 列表、內容 |
-| `POST /reports` | 登入 | `{type, from, to}`，範圍最長 31 天 |
+| `GET /reports`、`GET /reports/{id}` | 登入 | 列表（可用 `type` 篩選）、內容 |
+| `POST /reports` | 登入 | `{type, from, to, timezone?}`，範圍最長 31 天，`daily` 最長 1 天 |
 | `GET /reports/{id}/download?format=pdf` | 登入 | `format` 為 `pdf` 或 `csv` |
+
+`timezone` 為 IANA 名稱，決定標題日期與報告內顯示的時間，預設為 `APP_TIMEZONE`。`to` 晚於目前時間時以目前時間為準。
+
+列表項目為 `{id, type, title, period_start, period_end, created_by, created_at}`，`created_by` 為 `null` 代表系統自動產生。內容另含：
+
+| 欄位 | 說明 |
+| --- | --- |
+| `timezone`、`summary` | 顯示時區、文字摘要 |
+| `warnings` | 影響解讀的事項，例如期間內有日誌尚未完成偵測 |
+| `metrics` | `[{label, value, type}]` |
+| `sections` | `[{title, note, chart, columns: [{key, label, type}], rows: []}]`；`chart` 為 `line`、`stacked` 或 `null`，有圖表時第一欄為時間 |
+
+`type` 說明值的意義（`text`、`number`、`bytes`、`percent`、`time`、`severity`、`event_type`、`detector`、`alert_status`），由網頁、PDF 與 CSV 各自轉為文字。報告是產生當下的快照，之後匯入的日誌或標記的誤報不會改變它。
 
 ## WebSocket
 

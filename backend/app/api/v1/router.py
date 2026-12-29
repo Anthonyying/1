@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import ai, alerts, auth, dashboard, health, records, users
+from app.api.v1 import ai, alerts, auth, dashboard, health, records, reports, users
 from app.schemas.common import ErrorResponse
 
 _DESCRIPTIONS = {401: "未登入或 token 失效", 403: "權限不足", 422: "請求內容不正確"}
@@ -18,3 +18,4 @@ api_router.include_router(records.router)
 api_router.include_router(alerts.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(ai.router)
+api_router.include_router(reports.router)

@@ -7,6 +7,7 @@ const links = [
   { to: '/', label: '監控總覽' },
   { to: '/alerts', label: '警報管理' },
   { to: '/assistant', label: 'AI 助手' },
+  { to: '/reports', label: '報告中心' },
 ]
 const live: Record<LiveState, { label: string; color: string }> = {
   connecting: { label: '連線中', color: 'bg-muted' },

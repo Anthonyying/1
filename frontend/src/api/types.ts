@@ -108,3 +108,46 @@ export interface ChatTurn {
   role: 'user' | 'assistant'
   content: string
 }
+export const REPORT_TYPES = ['daily', 'threat', 'abnormal_login', 'ip_risk'] as const
+export type ReportType = (typeof REPORT_TYPES)[number]
+export interface ReportSummary {
+  id: string
+  type: ReportType
+  title: string
+  period_start: string
+  period_end: string
+  /** null when the system generated it. */
+  created_by: Person | null
+  created_at: string
+}
+export type ReportValueType =
+  | 'text'
+  | 'number'
+  | 'bytes'
+  | 'percent'
+  | 'time'
+  | 'severity'
+  | 'event_type'
+  | 'detector'
+  | 'alert_status'
+export type ReportValue = string | number | null
+export interface ReportColumn {
+  key: string
+  label: string
+  type: ReportValueType
+}
+export interface ReportSection {
+  title: string
+  note: string | null
+  /** With a chart, the first column is the time and the others are its series. */
+  chart: 'line' | 'stacked' | null
+  columns: [ReportColumn, ReportColumn, ...ReportColumn[]]
+  rows: Record<string, ReportValue>[]
+}
+export interface Report extends ReportSummary {
+  timezone: string
+  summary: string
+  warnings: string[]
+  metrics: { label: string; value: number; type: ReportValueType }[]
+  sections: ReportSection[]
+}

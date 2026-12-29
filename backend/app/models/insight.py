@@ -4,10 +4,11 @@ from typing import Any
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import AnalysisKind, ReportType
 from app.models.base import Base, CreatedAt, UuidPk, one_of
+from app.models.user import User
 
 
 class AiAnalysis(Base):
@@ -42,6 +43,8 @@ class Report(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[CreatedAt]
+
+    creator: Mapped[User | None] = relationship()
 
     __table_args__ = (
         one_of("report_type", ReportType),
