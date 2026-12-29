@@ -7,7 +7,13 @@ from fastapi import APIRouter, Depends
 
 from app.ai.base import LLMProvider
 from app.ai.factory import get_provider
-from app.ai.schemas import AiStatus, AnalysisResponse, QueryRequest, QueryResponse
+from app.ai.schemas import (
+    AiStatus,
+    AnalysisResponse,
+    LogAnalysisRequest,
+    QueryRequest,
+    QueryResponse,
+)
 from app.api.deps import DbSession, LoggedIn, RedisClient
 from app.schemas.common import ErrorResponse
 from app.services import ai as service
@@ -42,3 +48,14 @@ async def analyze_event(
     event_id: uuid.UUID, user: LoggedIn, db: DbSession, redis: RedisClient, provider: Provider
 ) -> Any:
     return await service.analyze_event(db, redis, provider, user.id, event_id)
+
+
+@router.post("/logs/analysis", response_model=AnalysisResponse, summary="分析選取的日誌")
+async def analyze_logs(
+    body: LogAnalysisRequest,
+    user: LoggedIn,
+    db: DbSession,
+    redis: RedisClient,
+    provider: Provider,
+) -> Any:
+    return await service.analyze_logs(db, redis, provider, user.id, body.log_ids)

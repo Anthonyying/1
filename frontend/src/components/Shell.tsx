@@ -1,14 +1,16 @@
 import { useMutation } from '@tanstack/react-query'
-import { NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { useAuth } from '../lib/auth'
 import { useLiveAlerts, type LiveState } from '../lib/live'
 
 const links = [
   { to: '/', label: '監控總覽' },
   { to: '/alerts', label: '警報管理' },
+  { to: '/logs', label: '日誌' },
   { to: '/assistant', label: 'AI 助手' },
   { to: '/reports', label: '報告中心' },
 ]
+const adminLinks = [{ to: '/admin', label: '系統管理' }]
 const live: Record<LiveState, { label: string; color: string }> = {
   connecting: { label: '連線中', color: 'bg-muted' },
   live: { label: '即時更新中', color: 'bg-good' },
@@ -37,15 +39,15 @@ export function Shell() {
           <Logo />
           <nav
             aria-label="主選單"
-            className="order-last -mx-1 flex w-full gap-1 md:order-none md:mx-0 md:w-auto"
+            className="order-last -mx-1 flex w-full gap-1 overflow-x-auto md:order-none md:mx-0 md:w-auto"
           >
-            {links.map((link) => (
+            {[...links, ...(user?.role === 'admin' ? adminLinks : [])].map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
                 end={link.to === '/'}
                 className={({ isActive }) =>
-                  `border-b-2 px-3 py-2.5 text-sm font-medium ${isActive ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`
+                  `shrink-0 border-b-2 px-2 sm:px-3 py-2.5 text-sm font-medium ${isActive ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`
                 }
               >
                 {link.label}
@@ -57,7 +59,9 @@ export function Shell() {
               <span className={`size-2 rounded-full ${state.color}`} />
               <span className="sr-only sm:not-sr-only">{state.label}</span>
             </span>
-            <span className="hidden sm:inline">{user?.display_name}</span>
+            <Link to="/account" className="hover:underline">
+              {user?.display_name}
+            </Link>
             <button
               type="button"
               className="btn"

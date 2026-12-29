@@ -5,7 +5,7 @@ import { ErrorNote } from '../../components/States'
 import { useAuth } from '../../lib/auth'
 
 export function LoginPage() {
-  const { login, error } = useAuth()
+  const { login, error, notice } = useAuth()
   const signIn = useMutation({
     mutationFn: (form: { username: string; password: string }) => login(form.username, form.password),
   })
@@ -20,6 +20,11 @@ export function LoginPage() {
       <form onSubmit={submit} className="w-full max-w-sm rounded-lg border border-line bg-panel p-7">
         <Logo />
         <h1 className="mt-6">登入監控平台</h1>
+        {notice && (
+          <p role="status" className="mt-3 text-sm">
+            {notice}
+          </p>
+        )}
         <label className="mt-5 block text-sm">
           使用者名稱
           <input className="field mt-1 py-2" name="username" autoComplete="username" required autoFocus />

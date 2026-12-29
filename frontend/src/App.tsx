@@ -2,9 +2,14 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { Shell } from './components/Shell'
 import { Loading } from './components/States'
+import { AccountPage } from './features/account/AccountPage'
+import { AuditPage } from './features/admin/AuditPage'
+import { UsersPage } from './features/admin/UsersPage'
 import { AlertsPage } from './features/alerts/AlertsPage'
 import { AssistantPage } from './features/assistant/AssistantPage'
 import { LoginPage } from './features/login/LoginPage'
+import { ImportPage } from './features/logs/ImportPage'
+import { LogsPage } from './features/logs/LogsPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { useAuth } from './lib/auth'
 
@@ -29,6 +34,17 @@ export function App() {
         />
         <Route path="alerts" element={<AlertsPage />} />
         <Route path="alerts/:alertId" element={<AlertsPage />} />
+        <Route path="logs" element={<LogsPage />} />
+        <Route path="logs/import" element={<ImportPage />} />
+        <Route path="logs/:logId" element={<LogsPage />} />
+        <Route path="account" element={<AccountPage />} />
+        {user.role === 'admin' && (
+          <>
+            <Route path="admin" element={<Navigate to="/admin/users" replace />} />
+            <Route path="admin/users" element={<UsersPage />} />
+            <Route path="admin/audit" element={<AuditPage />} />
+          </>
+        )}
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route

@@ -7,10 +7,10 @@ test.beforeAll(() => {
   if (!password) throw new Error('Set E2E_PASSWORD to the password of the seeded administrator.')
 })
 
-async function login(page: Page) {
+async function login(page: Page, name = username, secret = password) {
   await page.goto('/')
-  await page.getByLabel('使用者名稱').fill(username)
-  await page.getByLabel('密碼').fill(password)
+  await page.getByLabel('使用者名稱').fill(name)
+  await page.getByLabel('密碼').fill(secret)
   await page.getByRole('button', { name: '登入' }).click()
   await expect(page.getByRole('heading', { name: '監控總覽' })).toBeVisible()
 }
@@ -150,4 +150,96 @@ test('assistant answers from stored events and explains one', async ({ page }) =
   const detail = page.getByRole('complementary', { name: '警報詳情' })
   await detail.getByRole('button', { name: '分析這個警報' }).click()
   await expect(detail.getByTestId('ai-analysis')).toContainText('處理建議')
+})
+
+test('assigns an alert and filters by assignee', async ({ page }) => {
+  await login(page)
+  const detail = await openFirstAlert(page)
+  const title = await detail.getByRole('heading').first().innerText()
+  const assignee = detail.getByLabel('負責人')
+  await assignee.selectOption({ index: 0 })
+  await expect(assignee).toBeEnabled()
+  await assignee.selectOption({ index: 1 })
+  await expect(detail.getByText(/負責人改為/).first()).toBeVisible()
+  await detail.getByRole('button', { name: '關閉詳情' }).click()
+
+  await page.getByLabel('負責人篩選').selectOption({ index: 1 })
+  await expect(page).toHaveURL(/assignee_id=/)
+  await expect(page.getByTestId('alert-row').filter({ hasText: title })).toHaveCount(1)
+  await page.getByTestId('alert-row').first().click()
+  await assignee.selectOption('')
+  await expect(detail.getByText('移除了負責人').first()).toBeVisible()
+})
+
+test('searches logs, shows one and analyses a selection', async ({ page }) => {
+  await login(page)
+  await page.getByRole('link', { name: '日誌', exact: true }).click()
+  const rows = page.getByTestId('log-row')
+  await expect(rows.first()).toBeVisible()
+  await page.getByLabel('類別').selectOption('auth')
+  await expect(page).toHaveURL(/category=auth/)
+  await expect(rows.filter({ hasNotText: '身分驗證' })).toHaveCount(0)
+  await rows.first().getByRole('button').click()
+  await expect(page.getByRole('complementary', { name: '日誌詳情' })).toContainText('原始日誌')
+  await page.getByRole('button', { name: '關閉詳情' }).click()
+
+  await rows.nth(0).getByRole('checkbox').check()
+  await rows.nth(1).getByRole('checkbox').check()
+  await expect(page.getByTestId('selection-count')).toContainText('已選取 2 筆')
+  await page.getByRole('button', { name: '用 AI 分析' }).click()
+  await expect(page.getByTestId('ai-analysis')).toContainText('選取的 2 筆日誌')
+  await rows.nth(1).getByRole('checkbox').uncheck()
+  await expect(page.getByText('選取的日誌已變更')).toBeVisible()
+
+  await page.getByLabel('搜尋日誌').fill('no-such-log-zzz')
+  await expect(page.getByText('沒有符合條件的日誌')).toBeVisible()
+})
+
+test('an administrator manages a user, who can change the password but not administer', async ({
+  page,
+  browser,
+}) => {
+  const account = `e2e-${Date.now()}`
+  const first = 'first-password-e2e'
+  const second = 'second-password-e2e'
+  await login(page)
+  await page.getByRole('link', { name: '系統管理', exact: true }).click()
+  await page.getByRole('button', { name: '新增使用者' }).click()
+  const form = page.getByRole('form', { name: '新增使用者' })
+  await form.getByLabel('帳號').fill(account)
+  await form.getByLabel('顯示名稱').fill('瀏覽器測試')
+  await form.getByLabel('初始密碼').fill(first)
+  await form.getByRole('button', { name: '建立使用者' }).click()
+  await expect(form).toBeHidden()
+
+  const context = await browser.newContext()
+  const other = await context.newPage()
+  await login(other, account, first)
+  await expect(other.getByRole('link', { name: '系統管理', exact: true })).toHaveCount(0)
+  await other.goto('/admin/users')
+  await expect(other.getByRole('heading', { name: '監控總覽' })).toBeVisible()
+  await other.goto('/logs/import')
+  await expect(other.getByText('只有管理員能匯入日誌')).toBeVisible()
+  await other.getByRole('link', { name: '瀏覽器測試' }).click()
+  await other.getByLabel('目前的密碼').fill(first)
+  await other.getByLabel('新密碼').fill(second)
+  await other.getByLabel('再輸入一次').fill(second)
+  await other.getByRole('button', { name: '變更密碼' }).click()
+  await expect(other.getByText('密碼已變更')).toBeVisible()
+  await login(other, account, second)
+
+  await page.getByRole('button', { name: `編輯 ${account}` }).click()
+  await page.getByLabel('允許登入').uncheck()
+  await page.getByRole('button', { name: '儲存變更' }).click()
+  await expect(page.getByTestId('user-row').filter({ hasText: account })).toContainText('已停用')
+  await other.goto('/')
+  await expect(other.getByRole('heading', { name: '登入監控平台' })).toBeVisible()
+  await context.close()
+
+  await page.getByRole('link', { name: '審計日誌' }).click()
+  await page.getByLabel('操作', { exact: true }).selectOption('user.update')
+  const entry = page.getByTestId('audit-row').first()
+  await expect(entry).toContainText('修改使用者')
+  await entry.getByText('詳細資料').click()
+  await expect(entry).toContainText('"active"')
 })

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { toQueryString } from '../api/client'
 import { describeChange, formatBytes } from './format'
 import { eventTypeLabel } from './labels'
+import { toLines } from '../features/logs/lines'
+import { isIp } from './filters'
 import { nextStatuses } from './transitions'
 
 describe('toQueryString', () => {
@@ -42,4 +44,13 @@ it('only lets an administrator reopen a closed alert', () => {
 it('shows unknown event types unchanged', () => {
   expect(eventTypeLabel('brute_force')).toBe('暴力破解')
   expect(eventTypeLabel('new_detector')).toBe('new_detector')
+})
+
+it('splits pasted logs without blank lines and keeps indentation', () => {
+  expect(toLines('a\r\n\n  b\n   \n')).toEqual(['a', '  b'])
+})
+
+it('treats only whole addresses as IP searches', () => {
+  expect(['203.0.113.5', '2001:db8::1'].every(isIp)).toBe(true)
+  expect(['203.0.113', 'root', 'bastion-01'].some(isIp)).toBe(false)
 })

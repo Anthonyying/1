@@ -9,8 +9,12 @@ interface Auth {
   checking: boolean
   /** Set when a stored token could not be checked because the backend is unreachable. */
   error: string | null
+  /** Shown on the login page after a session was ended on purpose. */
+  notice: string | null
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  /** Forgets a token the server has already revoked. */
+  endSession: (notice: string) => void
 }
 
 const AuthContext = createContext<Auth | null>(null)
@@ -20,6 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [checking, setChecking] = useState(() => token.get() !== null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const reset = useCallback(() => {
     token.clear()
@@ -43,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       checking,
       error,
+      notice,
       login: async (username, password) => {
         const result = await request<LoginResponse>('/auth/login', {
           method: 'POST',
@@ -50,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         })
         token.set(result.access_token)
         setError(null)
+        setNotice(null)
         setUser(result.user)
       },
       logout: async () => {
@@ -59,8 +66,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           reset()
         }
       },
+      endSession: (message) => {
+        setNotice(message)
+        reset()
+      },
     }),
-    [user, checking, error, reset],
+    [user, checking, error, notice, reset],
   )
   return <AuthContext value={value}>{children}</AuthContext>
 }
