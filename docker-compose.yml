@@ -44,6 +44,9 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?請先執行 scripts/init-env.sh 產生 .env}
       INGEST_API_KEY: ${INGEST_API_KEY:-}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Taipei}
+      WORK_HOURS_START: ${WORK_HOURS_START:-8}
+      WORK_HOURS_END: ${WORK_HOURS_END:-19}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}

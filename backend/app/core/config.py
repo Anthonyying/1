@@ -1,10 +1,15 @@
 """由環境變數載入的設定。機密沒有預設值，缺少時程式會拒絕啟動。"""
 
 from functools import lru_cache
-from typing import Literal
+from pathlib import Path
+from typing import Annotated, Literal, Self
+from zoneinfo import ZoneInfo
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import BeforeValidator, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Compose 會把未設定的變數傳成空字串
+OptionalSecret = Annotated[SecretStr | None, BeforeValidator(lambda value: value or None)]
 
 
 class Settings(BaseSettings):
@@ -24,6 +29,22 @@ class Settings(BaseSettings):
 
     admin_username: str = "admin"
     admin_password: SecretStr | None = None
+
+    # 供機器送入日誌；沒有設定時停用
+    ingest_api_key: OptionalSecret = None
+
+    # 假設值：平台的當地時區與上班時間，用於判斷異常登入時段與非上班時間；結束時間不包含
+    app_timezone: ZoneInfo = ZoneInfo("Asia/Taipei")
+    work_hours_start: int = Field(default=8, ge=0, le=23)
+    work_hours_end: int = Field(default=19, ge=1, le=24)
+
+    model_dir: Path = Path("var/models")
+
+    @model_validator(mode="after")
+    def _check_work_hours(self) -> Self:
+        if self.work_hours_start >= self.work_hours_end:
+            raise ValueError("WORK_HOURS_START 必須早於 WORK_HOURS_END")
+        return self
 
     @field_validator("jwt_secret")
     @classmethod

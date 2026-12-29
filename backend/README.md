@@ -20,7 +20,8 @@ export ADMIN_PASSWORD=<至少 12 個字元>
 
 uv run alembic upgrade head
 uv run python -m app.cli init         # 沒有任何使用者時建立管理員
-uv run python -m app.cli seed-demo    # 選用：合成示範日誌
+uv run python -m app.cli seed-demo    # 選用：匯入合成示範日誌並執行偵測
+uv run python -m app.cli train-model  # 選用：以最近 14 天的日誌訓練行為模型
 uv run uvicorn app.main:create_app --factory --reload
 ```
 

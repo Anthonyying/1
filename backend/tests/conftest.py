@@ -30,6 +30,7 @@ from app.services.users import ensure_admin
 BACKEND_DIR = Path(__file__).parent.parent
 ADMIN_PASSWORD = "admin-password-for-tests"
 USER_PASSWORD = "user-password-for-tests"
+INGEST_KEY = "ingest-key-for-tests"
 JWT_SECRET = "unit-test-secret-that-is-long-enough"
 
 
@@ -105,13 +106,15 @@ def database_url(server_url: str, template_database: str) -> Iterator[str]:
 
 
 @pytest.fixture
-def settings(database_url: str, redis_url: str) -> Settings:
+def settings(database_url: str, redis_url: str, tmp_path: Path) -> Settings:
     return Settings(
         database_url=database_url,
         redis_url=redis_url,
         jwt_secret=JWT_SECRET,
         admin_username="admin",
         admin_password=ADMIN_PASSWORD,
+        ingest_api_key=INGEST_KEY,
+        model_dir=tmp_path / "models",
         log_level="WARNING",
     )
 

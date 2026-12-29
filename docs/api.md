@@ -58,6 +58,18 @@
 | `POST /ingest/batches/{id}/detect` | 管理員 | 重新執行失敗的偵測 |
 | `GET /logs`、`GET /logs/{id}` | 登入 | 篩選：`source_type`、`category`、`outcome`、`source_ip`、`username`、`q`、`from`、`to` |
 
+匯入成功回 201，重新偵測回 200，內容為批次加上 `detection`：
+
+```json
+{"id": "…", "source_type": "ssh", "filename": "auth.log", "status": "completed", "accepted_count": 21, "rejected_count": 1, "error_samples": [{"line": 22, "message": "…"}], "created_by": {"id": "…", "display_name": "…"}, "created_at": "…", "completed_at": "…", "detection": {"event_count": 1, "new_alert_count": 1, "model_version": null}}
+```
+
+- 回應會等到偵測完成。偵測失敗時日誌仍會保留，`status` 為 `failed`，`detection` 為 `null`，可重新執行偵測。
+- `model_version` 為 `null` 代表沒有基準模型，只執行規則。
+- 貼上的日誌行沒有 `filename`；以金鑰送入時 `created_by` 為 `null`。
+- 沒有任何一行可以解析時回 422，且不留下紀錄，可改選來源類型後重新匯入同一個檔案。
+- `GET /ingest/batches` 為相同欄位但不含 `detection`，由新到舊排列。
+
 ### 事件與警報
 
 | 方法與路徑 | 權限 | 說明 |
@@ -68,7 +80,7 @@
 | `PATCH /alerts/{id}` | 登入 | `{status?, assignee_id?}` |
 | `PUT /alerts/{id}/false-positive` | 登入 | `{value, reason}` |
 | `GET /alerts/{id}/notes`、`POST /alerts/{id}/notes` | 登入 | 處理紀錄；新增時送出 `{body}` |
-| `GET /risk/entities` | 登入 | `entity_type=ip` 或 `user`，依分數排序 |
+| `GET /risk/entities` | 登入 | `entity_type=ip` 或 `user`，依分數排序；項目為 `{entity_type, entity_value, score, severity, event_count, last_seen}` |
 
 `from` 與 `to` 在日誌比對 `occurred_at`，在事件比對 `last_seen`，在警報比對 `created_at`。
 
