@@ -187,7 +187,7 @@ def anomalous_login(
 ) -> list[Detection]:
     """AUTH-003：帳號從未見過的網段，或在不尋常的時段登入成功。
 
-    時段以 UTC 計算。沒有 GeoIP 資料，因此不判斷「不可能的移動」。
+    時段以 config.timezone 的當地時間計算。沒有 GeoIP 資料，因此不判斷「不可能的移動」。
     """
     results = []
     successes = (log for log in logs if log.is_successful_login)
@@ -197,7 +197,7 @@ def anomalous_login(
         flagged: dict[datetime, list[tuple[NormalizedLog, list[Reason]]]] = defaultdict(list)
         for count, login in enumerate(logins):
             network = _network(login.source_ip) if login.source_ip else None
-            hour = login.occurred_at.hour
+            hour = login.occurred_at.astimezone(config.timezone).hour
             if count >= config.login_history and login.occurred_at >= since:
                 reasons = _login_reasons(user, network, hour, networks, hours, config)
                 if reasons:
@@ -243,6 +243,6 @@ def _login_reasons(
         reasons.append(Reason("new_network", text, network, None))
     distance = min(min(abs(hour - h), 24 - abs(hour - h)) for h in hours)
     if distance > config.login_hour_tolerance:
-        text = f"登入時間為 UTC {hour:02d} 時，與過往時段相差 {distance} 小時。"
+        text = f"登入時間為當地 {hour:02d} 時，與過往時段相差 {distance} 小時。"
         reasons.append(Reason("unusual_hour", text, distance, config.login_hour_tolerance))
     return reasons

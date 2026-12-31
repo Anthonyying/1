@@ -79,7 +79,7 @@ def _features(logs: Sequence[NormalizedLog], config: DetectionConfig) -> Array:
     logins = [log for log in logs if log.action == "login"]
     requests = [log for log in logs if log.http_path is not None]
     errors = sum(400 <= (log.http_status or 0) < 500 for log in requests)
-    start, end = config.work_hours_utc
+    start, end = config.work_hours
     return np.array(
         [
             np.log1p(len(logs)),
@@ -88,7 +88,7 @@ def _features(logs: Sequence[NormalizedLog], config: DetectionConfig) -> Array:
             np.log1p(len(unique(log.http_path for log in logs))),
             errors / max(1, len(requests)),
             np.log1p(sum(log.bytes_out or 0 for log in logs)),
-            float(not start <= logs[0].occurred_at.hour < end),
+            float(not start <= logs[0].occurred_at.astimezone(config.timezone).hour < end),
         ]
     )
 

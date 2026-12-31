@@ -7,11 +7,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import timedelta, tzinfo
+from zoneinfo import ZoneInfo
 
 
 @dataclass(frozen=True, slots=True)
 class DetectionConfig:
+    # 上班時間與登入時段採用的當地時區
+    timezone: tzinfo = ZoneInfo("Asia/Taipei")
+    work_hours: tuple[int, int] = (8, 19)
     # AUTH-001 暴力破解
     brute_force_failures: int = 5
     brute_force_window: timedelta = timedelta(minutes=5)
@@ -42,5 +46,4 @@ class DetectionConfig:
     model_min_logs: int = 10
     model_quantile: float = 0.98
     model_min_deviation: float = 6.0
-    work_hours_utc: tuple[int, int] = (8, 19)
     random_seed: int = 42

@@ -32,6 +32,7 @@ ADMIN_PASSWORD = "admin-password-for-tests"
 USER_PASSWORD = "user-password-for-tests"
 # 背景工作會自行寫入報告，由 test_reports.py 直接測試
 os.environ["DAILY_REPORT_ENABLED"] = "false"
+INGEST_KEY = "ingest-key-for-tests"
 JWT_SECRET = "unit-test-secret-that-is-long-enough"
 
 
@@ -107,13 +108,15 @@ def database_url(server_url: str, template_database: str) -> Iterator[str]:
 
 
 @pytest.fixture
-def settings(database_url: str, redis_url: str) -> Settings:
+def settings(database_url: str, redis_url: str, tmp_path: Path) -> Settings:
     return Settings(
         database_url=database_url,
         redis_url=redis_url,
         jwt_secret=JWT_SECRET,
         admin_username="admin",
         admin_password=ADMIN_PASSWORD,
+        ingest_api_key=INGEST_KEY,
+        model_dir=tmp_path / "models",
         log_level="WARNING",
     )
 

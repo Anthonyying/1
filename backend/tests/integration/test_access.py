@@ -10,7 +10,21 @@ ADMIN_ONLY = {
     ("POST", "/api/v1/users"),
     ("PATCH", "/api/v1/users/{user_id}"),
     ("GET", "/api/v1/audit-logs"),
+    ("POST", "/api/v1/ingest/files"),
+    ("POST", "/api/v1/ingest/logs"),
+    ("POST", "/api/v1/ingest/batches/{batch_id}/detect"),
 }
+
+
+READABLE = [
+    "logs",
+    "events",
+    "alerts",
+    "users/assignable",
+    "auth/me",
+    "ingest/batches",
+    "risk/entities?entity_type=ip",
+]
 
 
 def _endpoints(client):
@@ -38,7 +52,10 @@ def test_regular_user_cannot_use_admin_endpoints(client, user, method, path):
     assert response.json()["error"]["code"] == "forbidden"
 
 
-@pytest.mark.parametrize("path", ["logs", "events", "alerts", "users/assignable", "auth/me"])
+@pytest.mark.parametrize(
+    "path",
+    READABLE,
+)
 def test_regular_user_can_read_security_data(client, user, path):
     assert client.get(f"/api/v1/{path}", headers=user).status_code == 200
 
