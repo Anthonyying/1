@@ -12,7 +12,7 @@ from datetime import datetime, tzinfo
 
 from app.detection.types import NormalizedLog, ParseError, ParseResult
 
-from .cleaning import clean_line, decode
+from .cleaning import MAX_LINE_LENGTH, clean_line, decode
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +44,9 @@ def by_line(parse_line: Callable[[str, ParseContext], list[NormalizedLog]]) -> P
 
     def parser(text: str, context: ParseContext) -> Iterator[Record]:
         for number, raw in enumerate(text.split("\n"), 1):
+            if len(raw) > MAX_LINE_LENGTH:
+                yield ParseError(number, "單行超過 64 KB")
+                continue
             line = clean_line(raw)
             if not line:
                 continue

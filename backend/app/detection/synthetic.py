@@ -108,12 +108,12 @@ class SyntheticLogs:
 
     # --- Web ---
 
-    def normal_web(self, minutes: int = 120, clients: int = 12) -> list[str]:
-        """一般瀏覽流量：少量 404 與 POST，請求數隨機變動。"""
+    def normal_web(self, minutes: int = 120, clients: int = 12, activity: float = 0.6) -> list[str]:
+        """一般瀏覽流量：少量 404 與 POST，請求數隨機變動。activity 為每分鐘上線的機率。"""
         lines: list[tuple[datetime, str]] = []
         for minute in range(minutes):
             for client in range(clients):
-                if self.random.random() < 0.4:
+                if self.random.random() > activity:
                     continue
                 for _ in range(self.random.randint(3, 16)):
                     at = self.start + timedelta(minutes=minute, seconds=self.random.randint(0, 59))

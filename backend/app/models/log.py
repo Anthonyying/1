@@ -4,10 +4,11 @@ from typing import Any
 
 from sqlalchemy import CHAR, BigInteger, CheckConstraint, ForeignKey, Index, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import BatchStatus, LogCategory, LogOutcome, SourceType
 from app.models.base import Base, CreatedAt, IpAddress, JsonObject, SmallInt, UuidPk, one_of
+from app.models.user import User
 
 
 class IngestBatch(Base):
@@ -32,6 +33,8 @@ class IngestBatch(Base):
     )
     created_at: Mapped[CreatedAt]
     completed_at: Mapped[datetime | None]
+
+    creator: Mapped[User | None] = relationship()
 
 
 class LogEntry(Base):

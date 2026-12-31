@@ -18,7 +18,15 @@ from uuid import uuid4
 from app.detection.types import NormalizedLog, ParseError
 
 from .base import ParseContext, Record, register
-from .cleaning import clean_json, clean_line, clean_text, normalize_ip, parse_iso, to_int
+from .cleaning import (
+    MAX_LINE_LENGTH,
+    clean_json,
+    clean_line,
+    clean_text,
+    normalize_ip,
+    parse_iso,
+    to_int,
+)
 from .web import request_fields
 
 type _Row = Mapping[str, Any]
@@ -85,10 +93,13 @@ def _parse_rows(
                 raise row
             if not isinstance(row, dict):
                 raise ValueError("每筆紀錄必須是 JSON 物件")
+            raw = json.dumps(row, ensure_ascii=False)
+            if len(raw) > MAX_LINE_LENGTH:
+                raise ValueError("單筆紀錄超過 64 KB")
             yield NormalizedLog(
                 id=uuid4(),
                 source_type=context.source_type,
-                raw=clean_line(json.dumps(row, ensure_ascii=False)),
+                raw=clean_line(raw),
                 **build(row, context),
             )
         except (ValueError, OverflowError, OSError) as error:

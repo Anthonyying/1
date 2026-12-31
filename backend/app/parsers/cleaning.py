@@ -8,6 +8,8 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
 
 MAX_RAW_LENGTH = 16_384
+MAX_LINE_LENGTH = 65_536
+"""超過此長度的行視為無法解析，見 docs/security.md。"""
 _MAX_BIGINT = 2**63 - 1
 
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
