@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.ai.mock import MockProvider
-from app.ai.schemas import EventFacts, Intent, QueryPlan, QueryResult
+from app.ai.schemas import EventFacts, Intent, LogFacts, QueryPlan, QueryResult
 
 provider = MockProvider()
 
@@ -32,6 +32,20 @@ def event(**changes) -> EventFacts:
         ],
     }
     return EventFacts(**(values | changes))
+
+
+def log(**changes) -> LogFacts:
+    values = {
+        "occurred_at": datetime(2026, 1, 2, 3, 0, tzinfo=UTC),
+        "source_type": "ssh",
+        "category": "auth",
+        "action": "login",
+        "outcome": "failure",
+        "source_ip": "203.0.113.7",
+        "username": "root",
+        "message": "Failed password",
+    }
+    return LogFacts(**(values | changes))
 
 
 @pytest.mark.parametrize(
@@ -102,3 +116,28 @@ def test_log_text_cannot_add_markdown():
     assert "\n# 假標題" not in text
     assert "\\[點我\\]" in text
     assert "\\<b\\>" in text
+
+
+def test_log_analysis_flags_failures_followed_by_a_login():
+    analysis = provider.analyze_logs([*(log() for _ in range(5)), log(outcome="success")])
+    assert "暴力破解" in analysis.summary
+    assert "登入失敗 5 次" in analysis.explanation
+    assert "登入失敗之後登入成功" in analysis.explanation
+
+
+def test_log_analysis_ignores_a_login_before_the_failures():
+    analysis = provider.analyze_logs([log(outcome="success"), *(log() for _ in range(5))])
+    assert "登入失敗之後登入成功" not in analysis.explanation
+
+
+def test_log_analysis_flags_a_site_scan():
+    web = {"category": "web", "action": "http_request", "username": None, "http_status": 404}
+    analysis = provider.analyze_logs([log(**web, http_path=f"/{n}") for n in range(10)])
+    assert "可疑 IP" in analysis.summary
+
+
+def test_log_analysis_does_not_call_ordinary_logs_safe():
+    analysis = provider.analyze_logs([log(username="[x](http://evil)")])
+    assert "沒有符合" in analysis.summary
+    assert "不代表日誌一定安全" in analysis.risk_assessment
+    assert "[x](" not in analysis.explanation

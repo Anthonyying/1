@@ -11,23 +11,26 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.base import LLMError, LLMProvider
+from app.ai.redaction import redact
 from app.ai.schemas import (
     AiSource,
     AnalysisResponse,
     EventFacts,
     Intent,
     IpRisk,
+    LogFacts,
     QueryPlan,
     QueryRequest,
     QueryResponse,
     QueryResult,
 )
 from app.core.errors import AppError, not_found
-from app.models import AiAnalysis, Alert, AlertNote, SecurityEvent
+from app.models import AiAnalysis, Alert, AlertNote, LogEntry, SecurityEvent
 
 EVENT_LIMIT = 10
 IP_LIMIT = 5
 NOTE_LIMIT = 20
+LOG_TEXT_LIMIT = 1_000
 REQUESTS_PER_MINUTE = 10
 
 
@@ -193,6 +196,34 @@ async def analyze_event(
     analysis = await _ask(provider.analyze, facts)
     response = AnalysisResponse(**describe(provider), **analysis.model_dump())
     await _record(db, provider, user_id, "event", event_id, {"event_id": str(event_id)}, response)
+    return response
+
+
+def _log_facts(entry: LogEntry) -> LogFacts:
+    """Cut long fields so 50 entries fit. Mask first, because a cut could hide a match."""
+    facts = LogFacts.model_validate(entry)
+    texts = {
+        name: redact(value)[:LOG_TEXT_LIMIT] for name, value in facts if isinstance(value, str)
+    }
+    return facts.model_copy(update=texts)
+
+
+async def analyze_logs(
+    db: AsyncSession, redis: Redis, provider: LLMProvider, user_id: UUID, log_ids: list[UUID]
+) -> AnalysisResponse:
+    await _limit_rate(redis, user_id)
+    wanted = set(log_ids)
+    entries = await db.scalars(
+        select(LogEntry).where(LogEntry.id.in_(wanted)).order_by(LogEntry.occurred_at, LogEntry.id)
+    )
+    logs = [_log_facts(entry) for entry in entries]
+    if len(logs) != len(wanted):
+        raise not_found("部分選取的日誌")
+    await db.rollback()
+    analysis = await _ask(provider.analyze_logs, logs)
+    response = AnalysisResponse(**describe(provider), **analysis.model_dump())
+    request = {"log_ids": sorted(str(log_id) for log_id in wanted)}
+    await _record(db, provider, user_id, "logs", None, request, response)
     return response
 
 

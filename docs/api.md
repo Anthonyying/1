@@ -120,7 +120,7 @@
 | `GET /ai/status` | `{provider, model, is_mock}` |
 | `POST /ai/query` | `{question, history?}`，`history` 為同一段對話先前的內容，最多 10 則。回傳 `{answer, filters, event_ids, sources, provider, model, is_mock}` |
 | `POST /ai/events/{id}/analysis` | 回傳 `{summary, explanation, risk_assessment, recommendations: [], provider, model, is_mock}` |
-| `POST /ai/logs/analysis` | `{log_ids}`，最多 50 筆，回應同上。**尚未實作** |
+| `POST /ai/logs/analysis` | `{log_ids}`，1 至 50 筆，回應同上；任何一筆不存在時回 404 |
 
 ### 報告
 

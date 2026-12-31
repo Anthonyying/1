@@ -1,31 +1,23 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { request } from '../../api/client'
 import { SEVERITIES, STATUSES, type Alert, type Page } from '../../api/types'
 import { SeverityTag, StatusTag } from '../../components/Severity'
+import { Pager, SearchInput, SelectFilter } from '../../components/Filters'
 import { Empty, ErrorNote, Loading } from '../../components/States'
-import { formatNumber, formatTime, hoursAgo } from '../../lib/format'
+import { useAuth } from '../../lib/auth'
+import { isIp, PAGE_SIZE, PERIODS, useUrlFilters } from '../../lib/filters'
+import { formatTime, hoursAgo } from '../../lib/format'
 import { eventTypeLabel, severityLabel, statusLabel } from '../../lib/labels'
 import { AlertDetail } from './AlertDetail'
+import { useAssignable } from './api'
 
-/** The API matches text against titles and accounts, and addresses exactly. */
-const isIp = (text: string) => /^(\d{1,3}(\.\d{1,3}){3}|[\da-f]*:[\da-f:.]+)$/i.test(text)
-
-const PAGE_SIZE = 20
 const SORTS = [
   { value: '-created_at', label: '最新優先' },
   { value: 'created_at', label: '最舊優先' },
   { value: '-risk_score', label: '風險分數高到低' },
   { value: '-updated_at', label: '最近更新' },
 ]
-const PERIODS = [
-  { value: '1', label: '過去 1 小時' },
-  { value: '24', label: '過去 24 小時' },
-  { value: '168', label: '過去 7 天' },
-  { value: '720', label: '過去 30 天' },
-]
-
 function Toggles<T extends string>({
   name,
   legend,
@@ -62,49 +54,18 @@ function Toggles<T extends string>({
 export function AlertsPage() {
   const { alertId } = useParams()
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
-  const [search, setSearch] = useState(params.get('q') ?? '')
-
-  const change = (edit: (next: URLSearchParams) => void) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        next.delete('page')
-        edit(next)
-        return next
-      },
-      { replace: true },
-    )
-  const setOne = (name: string, value: string) =>
-    change((next) => (value ? next.set(name, value) : next.delete(name)))
-  const toggle = (name: string, value: string) =>
-    change((next) => {
-      const values = next.getAll(name)
-      next.delete(name)
-      for (const item of values.includes(value) ? values.filter((v) => v !== value) : [...values, value])
-        next.append(name, item)
-    })
+  const { user } = useAuth()
+  const { params, page, filtered, suffix, setPage, setOne, toggle, clear } = useUrlFilters()
+  const assignable = useAssignable()
 
   const q = params.get('q') ?? ''
-  const [appliedQ, setAppliedQ] = useState(q)
-  if (q !== appliedQ) {
-    // The address changed from outside the box, for example by clearing the filters.
-    setAppliedQ(q)
-    if (search.trim() !== q) setSearch(q)
-  }
-  useEffect(() => {
-    if (search.trim() === q) return
-    const timer = setTimeout(() => setOne('q', search.trim()), 300)
-    return () => clearTimeout(timer)
-  })
-
-  const page = Math.max(1, Number(params.get('page')) || 1)
   const period = params.get('period') ?? ''
   const filters = {
     ...(isIp(q) ? { source_ip: q } : { q }),
     severity: params.getAll('severity'),
     status: params.getAll('status'),
     event_type: params.get('event_type') ?? undefined,
+    assignee_id: params.get('assignee_id') ?? undefined,
     is_false_positive: params.get('false_positive') ?? undefined,
     sort: params.get('sort') ?? '-created_at',
     page,
@@ -118,47 +79,47 @@ export function AlertsPage() {
       }),
     placeholderData: keepPreviousData,
   })
-  const filtered = [...params.keys()].some((key) => key !== 'sort' && key !== 'page')
-  const suffix = params.size ? `?${params}` : ''
   const open = (id: string) => void navigate(`/alerts/${id}${suffix}`)
-  const pages = Math.max(1, Math.ceil((alerts.data?.total ?? 0) / PAGE_SIZE))
 
   return (
     <div className="space-y-4">
       <h1>警報管理</h1>
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          <input
-            type="search"
-            aria-label="搜尋警報"
+          <SearchInput
+            label="搜尋警報"
             placeholder="搜尋標題、帳號或完整 IP"
-            className="field sm:w-80"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            className="sm:w-80"
+            value={q}
+            onApply={(value) => setOne('q', value)}
           />
-          <select
-            aria-label="時間範圍"
-            className="field w-auto"
+          <SelectFilter
+            label="時間範圍"
+            all="所有時間"
+            options={PERIODS}
             value={period}
-            onChange={(event) => setOne('period', event.target.value)}
-          >
-            <option value="">所有時間</option>
-            {PERIODS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="誤報"
-            className="field w-auto"
+            onChange={(value) => setOne('period', value)}
+          />
+          <SelectFilter
+            label="負責人篩選"
+            all="所有負責人"
+            options={(assignable.data ?? []).map((person) => ({
+              value: person.id,
+              label: person.id === user?.id ? `${person.display_name}（我）` : person.display_name,
+            }))}
+            value={filters.assignee_id ?? ''}
+            onChange={(value) => setOne('assignee_id', value)}
+          />
+          <SelectFilter
+            label="誤報"
+            all="包含誤報"
+            options={[
+              { value: 'false', label: '排除誤報' },
+              { value: 'true', label: '只看誤報' },
+            ]}
             value={params.get('false_positive') ?? ''}
-            onChange={(event) => setOne('false_positive', event.target.value)}
-          >
-            <option value="">包含誤報</option>
-            <option value="false">排除誤報</option>
-            <option value="true">只看誤報</option>
-          </select>
+            onChange={(value) => setOne('false_positive', value)}
+          />
           <select
             aria-label="排序"
             className="field w-auto"
@@ -172,14 +133,7 @@ export function AlertsPage() {
             ))}
           </select>
           {filtered && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setSearch('')
-                setParams({}, { replace: true })
-              }}
-            >
+            <button type="button" className="btn" onClick={clear}>
               清除篩選
             </button>
           )}
@@ -240,6 +194,7 @@ export function AlertsPage() {
                     <th className="px-4 py-2 font-medium">警報</th>
                     <th className="hidden px-4 py-2 font-medium md:table-cell">來源 IP</th>
                     <th className="px-4 py-2 font-medium">狀態</th>
+                    {!alertId && <th className="hidden px-4 py-2 font-medium xl:table-cell">負責人</th>}
                     <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">風險</th>
                     <th className="hidden px-4 py-2 font-medium md:table-cell">時間</th>
                   </tr>
@@ -277,6 +232,11 @@ export function AlertsPage() {
                       <td className="px-4 py-2.5">
                         <StatusTag status={alert.status} />
                       </td>
+                      {!alertId && (
+                        <td className="hidden px-4 py-2.5 xl:table-cell">
+                          {alert.assignee?.display_name ?? <span className="text-muted">未指派</span>}
+                        </td>
+                      )}
                       <td className="hidden px-4 py-2.5 text-right tabular-nums sm:table-cell">
                         {alert.risk_score}
                       </td>
@@ -289,33 +249,14 @@ export function AlertsPage() {
               </table>
             </div>
           )}
-          {alerts.data && alerts.data.total > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-sm">
-              <span className="text-muted" data-testid="alert-total">
-                共 {formatNumber(alerts.data.total)} 個警報
-              </span>
-              <span className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={page <= 1}
-                  onClick={() => change((next) => next.set('page', String(page - 1)))}
-                >
-                  上一頁
-                </button>
-                <span className="tabular-nums">
-                  {page} / {pages}
-                </span>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={page >= pages}
-                  onClick={() => change((next) => next.set('page', String(page + 1)))}
-                >
-                  下一頁
-                </button>
-              </span>
-            </div>
+          {alerts.data && (
+            <Pager
+              total={alerts.data.total}
+              unit="個警報"
+              page={page}
+              onPage={setPage}
+              testId="alert-total"
+            />
           )}
         </section>
         {alertId && (

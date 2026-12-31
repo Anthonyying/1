@@ -10,6 +10,7 @@ import { eventTypeLabel, statusLabel } from '../../lib/labels'
 import { nextStatuses } from '../../lib/transitions'
 import { AnalysisResult } from '../assistant/Answer'
 import { useEventAnalysis } from '../assistant/api'
+import { useAssignable } from './api'
 
 const nameOf = (status: string | null) =>
   status && status in statusLabel ? statusLabel[status as AlertStatus] : status
@@ -96,8 +97,10 @@ export function AlertDetail({ id, onClose }: { id: string; onClose: () => void }
     void queryClient.invalidateQueries({ queryKey: ['alerts'] })
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
   }
-  const setStatus = useMutation({
-    mutationFn: (status: AlertStatus) => request(`/alerts/${id}`, { method: 'PATCH', body: { status } }),
+  const assignable = useAssignable()
+  const update = useMutation({
+    mutationFn: (body: { status: AlertStatus } | { assignee_id: string | null }) =>
+      request(`/alerts/${id}`, { method: 'PATCH', body }),
     onSettled: refresh,
   })
   const setFalsePositive = useMutation({
@@ -120,8 +123,13 @@ export function AlertDetail({ id, onClose }: { id: string; onClose: () => void }
 
   const item = alert.data
   const choices = item && user && !item.is_false_positive ? nextStatuses(item.status, user.role) : []
-  const saving = setStatus.isPending || setFalsePositive.isPending
-  const problem = setStatus.error ?? setFalsePositive.error
+  // A deactivated user can still hold an alert, so always offer the current one.
+  const people = assignable.data ?? []
+  const holder = item?.assignee
+  const candidates =
+    holder && !people.some((person) => person.id === holder.id) ? [holder, ...people] : people
+  const saving = update.isPending || setFalsePositive.isPending
+  const problem = update.error ?? setFalsePositive.error
   return (
     <aside
       aria-label="警報詳情"
@@ -198,7 +206,7 @@ export function AlertDetail({ id, onClose }: { id: string; onClose: () => void }
                 className="field"
                 value={item.status}
                 disabled={saving || choices.length === 0}
-                onChange={(event) => setStatus.mutate(event.target.value as AlertStatus)}
+                onChange={(event) => update.mutate({ status: event.target.value as AlertStatus })}
               >
                 {[item.status, ...choices].map((status) => (
                   <option key={status} value={status}>
@@ -213,6 +221,25 @@ export function AlertDetail({ id, onClose }: { id: string; onClose: () => void }
                   ? '要變更狀態，請先取消誤報標記。'
                   : '已關閉的警報只有管理員能重新開啟。'}
               </p>
+            )}
+            <label className="flex items-center gap-3">
+              <span className="shrink-0">負責人</span>
+              <select
+                className="field"
+                value={holder?.id ?? ''}
+                disabled={saving}
+                onChange={(event) => update.mutate({ assignee_id: event.target.value || null })}
+              >
+                <option value="">未指派</option>
+                {candidates.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.id === user?.id ? `${person.display_name}（我）` : person.display_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {assignable.error && (
+              <ErrorNote error={assignable.error} onRetry={() => void assignable.refetch()} />
             )}
             <FalsePositive
               key={String(item.is_false_positive)}

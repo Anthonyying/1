@@ -10,5 +10,11 @@ export const useEventAnalysis = () =>
     mutationFn: (eventId: string) => request<Analysis>(`/ai/events/${eventId}/analysis`, { method: 'POST' }),
   })
 
+export const useLogAnalysis = () =>
+  useMutation({
+    mutationFn: (logIds: string[]) =>
+      request<Analysis>('/ai/logs/analysis', { method: 'POST', body: { log_ids: logIds } }),
+  })
+
 export const askAssistant = (question: string, history: ChatTurn[]) =>
   request<QueryAnswer>('/ai/query', { method: 'POST', body: { question, history } })

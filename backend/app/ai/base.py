@@ -6,7 +6,7 @@ from typing import TypeVar
 from pydantic import BaseModel
 
 from app.ai import prompts
-from app.ai.schemas import Analysis, EventFacts, QueryAnswer, QueryPlan, QueryResult, Turn
+from app.ai.schemas import Analysis, EventFacts, LogFacts, QueryAnswer, QueryPlan, QueryResult, Turn
 
 ResponseT = TypeVar("ResponseT", bound=BaseModel)
 TIMEOUT_SECONDS = 30.0
@@ -40,6 +40,10 @@ class LLMProvider(ABC):
     def analyze(self, event: EventFacts) -> Analysis:
         """Analyze one event."""
 
+    @abstractmethod
+    def analyze_logs(self, logs: list[LogFacts]) -> Analysis:
+        """Analyze log entries an operator picked, oldest first."""
+
 
 class StructuredLLMProvider(LLMProvider):
     """Base for real models: a subclass only has to implement ``complete``."""
@@ -62,4 +66,9 @@ class StructuredLLMProvider(LLMProvider):
     def analyze(self, event: EventFacts) -> Analysis:
         return self.complete(
             system=prompts.ANALYST, user=prompts.analysis_prompt(event), response_model=Analysis
+        )
+
+    def analyze_logs(self, logs: list[LogFacts]) -> Analysis:
+        return self.complete(
+            system=prompts.ANALYST, user=prompts.logs_prompt(logs), response_model=Analysis
         )

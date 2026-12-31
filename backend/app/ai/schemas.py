@@ -3,6 +3,7 @@
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, IPvAnyAddress
 
@@ -65,6 +66,32 @@ class EventFacts(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class LogFacts(BaseModel):
+    """The part of a log entry that a provider may see. The raw line repeats these fields."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    occurred_at: datetime
+    source_type: str
+    category: str
+    action: str
+    outcome: Literal["success", "failure", "unknown"]
+    hostname: str | None = None
+    source_ip: str | None = None
+    dest_ip: str | None = None
+    dest_port: int | None = None
+    username: str | None = None
+    http_method: str | None = None
+    http_path: str | None = None
+    http_status: int | None = None
+    user_agent: str | None = None
+    bytes_in: int | None = None
+    bytes_out: int | None = None
+    process: str | None = None
+    event_code: str | None = None
+    message: str
+
+
 class IpRisk(BaseModel):
     source_ip: str
     event_count: int
@@ -102,6 +129,10 @@ class QueryRequest(BaseModel):
     history: list[Turn] = Field(
         default_factory=list, max_length=10, description="同一段對話先前的內容"
     )
+
+
+class LogAnalysisRequest(BaseModel):
+    log_ids: list[UUID] = Field(min_length=1, max_length=50)
 
 
 class AiStatus(BaseModel):

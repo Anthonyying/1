@@ -1,6 +1,7 @@
 """Rule-based provider. It uses no language model, but every number comes from the database."""
 
 import re
+from collections import Counter
 from ipaddress import ip_address
 
 from app.ai.base import LLMProvider
@@ -9,6 +10,7 @@ from app.ai.schemas import (
     Analysis,
     EventFacts,
     Intent,
+    LogFacts,
     QueryPlan,
     QueryResult,
     Severity,
@@ -50,6 +52,8 @@ _URGENCY: dict[Severity, str] = {
     "medium": "請排入近期調查。",
     "low": "持續觀察即可。",
 }
+FAILED_LOGINS = 5
+REJECTED_PATHS = 10
 _IP = re.compile(
     r"(?<![\w.:])(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]*:[0-9a-f:]+)(?![\w:])", re.IGNORECASE
 )
@@ -167,6 +171,70 @@ class MockProvider(LLMProvider):
                 f"{_URGENCY[event.severity]}"
             ),
             recommendations=[*book.contain, *book.prevent],
+        )
+
+    def analyze_logs(self, logs: list[LogFacts]) -> Analysis:
+        failed = Counter(
+            log.source_ip
+            for log in logs
+            if log.category == "auth" and log.outcome == "failure" and log.source_ip
+        )
+        findings: list[str] = []
+        kinds: list[str] = []
+        for ip, count in failed.most_common():
+            if count < FAILED_LOGINS:
+                continue
+            kinds.append("brute_force")
+            findings.append(f"來源 {ip} 登入失敗 {count} 次。")
+            first_failure = next(
+                n
+                for n, log in enumerate(logs)
+                if (log.source_ip, log.category, log.outcome) == (ip, "auth", "failure")
+            )
+            if any(
+                (log.source_ip, log.category, log.outcome) == (ip, "auth", "success")
+                for log in logs[first_failure:]
+            ):
+                findings.append(f"來源 {ip} 在登入失敗之後登入成功，請優先確認。")
+        rejected: dict[str, set[str]] = {}
+        for log in logs:
+            if log.source_ip and log.http_path and 400 <= (log.http_status or 0) < 500:
+                rejected.setdefault(log.source_ip, set()).add(log.http_path)
+        for ip, paths in rejected.items():
+            if len(paths) >= REJECTED_PATHS:
+                kinds.append("suspicious_ip")
+                findings.append(f"來源 {ip} 有 {len(paths)} 個不同路徑被拒絕，像是在掃描網站。")
+
+        outcomes = Counter(log.outcome for log in logs)
+        sources = Counter(log.source_ip for log in logs if log.source_ip)
+        accounts = Counter(log.username for log in logs if log.username)
+        facts = [f"成功 {outcomes['success']} 筆，失敗 {outcomes['failure']} 筆。"]
+        for label, counts in (("來源 IP ", sources), ("帳號", accounts)):
+            if counts:
+                top = "、".join(
+                    f"{_inline(name)}（{count} 筆）" for name, count in counts.most_common(5)
+                )
+                facts.append(f"{label}共 {len(counts)} 個，最多的是 {top}。")
+
+        books = [playbook_for(kind) for kind in dict.fromkeys(kinds)]
+        explanation = "\n".join(f"- {line}" for line in [*findings, *facts])
+        for book in books:
+            explanation += f"\n\n{book.meaning}\n\n也可能是正常情況：{book.benign}"
+        return Analysis(
+            summary=f"選取的 {len(logs)} 筆日誌"
+            + (
+                f"符合{'與'.join(book.label for book in books)}的特徵。"
+                if books
+                else "沒有符合模擬模式能辨識的攻擊特徵。"
+            ),
+            explanation=explanation,
+            risk_assessment=("這些日誌值得進一步調查。" if books else "這不代表日誌一定安全。")
+            + "模擬模式只檢查大量登入失敗與網站掃描，而且只看選取的日誌。",
+            recommendations=[step for book in books for step in book.contain][:10]
+            or [
+                "以相同的來源 IP 或帳號搜尋前後時段的日誌，確認是否有其他異常。",
+                "到警報管理查看偵測引擎是否已對這個來源建立警報。",
+            ],
         )
 
     @staticmethod

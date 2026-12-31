@@ -1,10 +1,13 @@
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 
 from app.ai.base import LLMError
 from app.ai.factory import get_provider
 from app.ai.mock import MockProvider
+from app.models import LogEntry
+from app.services.ai import LOG_TEXT_LIMIT, _log_facts
 
 BASE = "/api/v1/ai"
 
@@ -82,3 +85,41 @@ def test_provider_failure_is_reported_not_replaced_by_mock(client, app):
 def test_rate_limit(client):
     statuses = [ask(client, "什麼是暴力破解？").status_code for _ in range(11)]
     assert statuses == [200] * 10 + [429]
+
+
+def analyze_logs(client, log_ids):
+    return client.post(f"{BASE}/logs/analysis", json={"log_ids": log_ids})
+
+
+def test_log_analysis_reads_the_selected_logs(client):
+    logs = client.get("/api/v1/logs", params={"category": "auth"}).json()["items"]
+    body = analyze_logs(client, [entry["id"] for entry in logs]).json()
+    assert body["is_mock"] is True
+    assert f"選取的 {len(logs)} 筆日誌" in body["summary"]
+    assert "失敗 4 筆" in body["explanation"]
+
+
+def test_log_analysis_rejects_unknown_and_out_of_range_selections(client):
+    known = client.get("/api/v1/logs").json()["items"][0]["id"]
+    assert analyze_logs(client, [known, str(uuid.uuid4())]).status_code == 404
+    assert analyze_logs(client, []).status_code == 422
+    assert analyze_logs(client, [str(uuid.uuid4()) for _ in range(51)]).status_code == 422
+
+
+def test_log_analysis_requires_login(anonymous):
+    assert analyze_logs(anonymous, [str(uuid.uuid4())]).status_code == 401
+
+
+def test_log_text_is_masked_before_it_is_cut():
+    secret = "x" * (LOG_TEXT_LIMIT - 20) + " password=" + "s3cret" * 10
+    entry = LogEntry(
+        occurred_at=datetime.now(UTC),
+        source_type="ssh",
+        category="auth",
+        action="login",
+        outcome="failure",
+        message=secret,
+    )
+    message = _log_facts(entry).message
+    assert "s3cret" not in message
+    assert len(message) <= LOG_TEXT_LIMIT

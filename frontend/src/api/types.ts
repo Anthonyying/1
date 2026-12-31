@@ -151,3 +151,64 @@ export interface Report extends ReportSummary {
   metrics: { label: string; value: number; type: ReportValueType }[]
   sections: ReportSection[]
 }
+export interface LogEntry {
+  id: string
+  batch_id: string
+  occurred_at: string
+  ingested_at: string
+  source_type: string
+  category: string
+  action: string
+  outcome: string
+  hostname: string | null
+  source_ip: string | null
+  dest_ip: string | null
+  dest_port: number | null
+  username: string | null
+  http_method: string | null
+  http_path: string | null
+  http_status: number | null
+  user_agent: string | null
+  bytes_in: number | null
+  bytes_out: number | null
+  process: string | null
+  event_code: string | null
+  message: string
+  raw: string
+  attributes: Record<string, unknown>
+}
+export interface IngestBatch {
+  id: string
+  source_type: string
+  /** Null for pasted lines. */
+  filename: string | null
+  status: 'pending' | 'completed' | 'failed'
+  accepted_count: number
+  rejected_count: number
+  error_samples: { line: number; message: string }[]
+  created_by: Person | null
+  created_at: string
+  completed_at: string | null
+}
+/** What an import or a repeated detection returns. The list leaves `detection` out. */
+export interface IngestResult extends IngestBatch {
+  /** Null when detection failed. The model version is null when only the rules ran. */
+  detection: { event_count: number; new_alert_count: number; model_version: string | null } | null
+}
+export interface ManagedUser extends User {
+  is_active: boolean
+  last_login_at: string | null
+  created_at: string
+}
+export interface AuditLog {
+  id: string
+  actor: { id: string; username: string } | null
+  action: string
+  target_type: string | null
+  target_id: string | null
+  outcome: 'success' | 'failure'
+  ip_address: string | null
+  request_id: string | null
+  details: Record<string, unknown>
+  created_at: string
+}

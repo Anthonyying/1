@@ -4,7 +4,7 @@ import json
 from typing import get_args
 
 from app.ai.redaction import redact
-from app.ai.schemas import EventFacts, EventType, QueryResult, Turn
+from app.ai.schemas import EventFacts, EventType, LogFacts, QueryResult, Turn
 
 ANALYST = """\
 You are the security analyst assistant of Sentinel AI, a defensive security operations platform. \
@@ -43,6 +43,16 @@ risk_assessment: possible impact, how confident the evidence allows you to be, a
 recommendations: defensive steps in order of priority, immediate containment first, one action per item."""
 
 
+LOGS_TASK = """\
+An operator picked these log entries and wants to know what they show together. They are a selection, not the \
+full log, so do not treat missing entries as proof that something did not happen. Fill in each field in \
+Traditional Chinese:
+summary: what the entries show, in at most three sentences.
+explanation: the pattern across the entries, the evidence for it, and which harmless causes could look the same.
+risk_assessment: whether this looks like a threat, how confident the evidence allows you to be, and what to check next.
+recommendations: defensive steps in order of priority, one action per item."""
+
+
 def _data(payload: object) -> str:
     # "<" is escaped so that log text cannot close the tag and pose as instructions.
     text = json.dumps(redact(payload), ensure_ascii=False, default=str).replace("<", "\\u003c")
@@ -69,3 +79,8 @@ def answer_prompt(question: str, history: list[Turn], result: QueryResult) -> st
 
 def analysis_prompt(event: EventFacts) -> str:
     return f"{_data(event.model_dump(mode='json'))}\n\n{ANALYSIS_TASK}"
+
+
+def logs_prompt(logs: list[LogFacts]) -> str:
+    entries = [entry.model_dump(mode="json", exclude_none=True) for entry in logs]
+    return f"{_data(entries)}\n\n{LOGS_TASK}"
