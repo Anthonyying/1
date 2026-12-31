@@ -35,7 +35,7 @@ frontend/
 | `parsers` | 標準函式庫、`detection.types` | FastAPI、SQLAlchemy、`services` |
 | `detection` | NumPy、pandas、scikit-learn | FastAPI、SQLAlchemy、`parsers`、`services` |
 | `ai` | Pydantic、httpx、`core` 的設定 | `models`、`db`、`services` |
-| `reports` | ReportLab、`schemas` | `db`、`api` |
+| `reports` | ReportLab、`schemas`、`core` 的列舉值 | `db`、`models`、`services`、`api` |
 
 交易只在 `services` 開始與提交。
 
@@ -176,6 +176,15 @@ def detect(
 - 特徵：請求數、登入失敗率、不同帳號數、不同路徑數、4xx 比例、流出位元組對數、是否為非上班時間。
 - 以固定亂數種子訓練。基準視窗少於 200 個時不訓練，系統只執行規則，並由 API 回報此狀態。
 - 模型檔附版本與 SHA-256，載入前必須比對。joblib 檔能執行任意程式碼，因此不可接受使用者上傳的模型。
+
+## 報告
+
+- `services/report_queries.py` 查詢，`reports/content.py` 組成快照，`reports/pdf.py` 與 `reports/csv_export.py` 轉換格式。與儀表板相同的數字直接呼叫 `services/dashboard.py`。
+- 標記為誤報的事件不列入統計，威脅分析報告會另外列出誤報數。
+- IP 風險分數使用 `detection/scoring.py` 的公式，但以報告期間結束時計算，因此過去期間的報告與 `GET /risk/entities` 的目前分數不同。
+- 事件清單最多 100 筆、排名最多 50 筆，截斷時報告會註明總數。超過兩天的趨勢以每日合計顯示。
+- 後端每 10 分鐘檢查一次，為最近 7 個已結束的當地日補上缺少的每日報告，時間不早於隔天的 `DAILY_REPORT_HOUR` 點。開始收集日誌之前的日子不產生。設定 `DAILY_REPORT_ENABLED=false` 可停用。
+- 自動產生的報告不會因為較晚匯入的日誌而更新，需要時請手動重新產生。
 
 ## AI 介面
 

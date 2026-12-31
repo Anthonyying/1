@@ -11,5 +11,7 @@ export default defineConfig({
     locale: 'zh-TW',
     timezoneId: 'Asia/Taipei',
     trace: 'retain-on-failure',
+    // Without a UTF-8 locale, Chromium on Linux drops Chinese download names.
+    launchOptions: { env: { ...process.env, LC_ALL: 'C.UTF-8' } as Record<string, string> },
   },
 })

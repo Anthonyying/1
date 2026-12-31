@@ -1,4 +1,4 @@
-import type { AlertStatus, Severity } from '../api/types'
+import type { AlertStatus, ReportType, Severity } from '../api/types'
 
 export const severityLabel: Record<Severity, string> = {
   critical: '嚴重',
@@ -29,3 +29,12 @@ const eventTypes: Record<string, string> = {
 }
 /** Unknown types are shown as sent, so a new detector is never hidden or mislabelled. */
 export const eventTypeLabel = (type: string) => eventTypes[type] ?? type
+
+export const reportTypeLabel: Record<ReportType, string> = {
+  daily: '每日安全報告',
+  threat: '威脅分析報告',
+  abnormal_login: '異常登入報告',
+  ip_risk: 'IP 風險分析',
+}
+const detectors: Record<string, string> = { rule: '規則', ml: '機器學習', hybrid: '規則與機器學習' }
+export const detectorLabel = (detector: string) => detectors[detector] ?? detector

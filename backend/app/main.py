@@ -12,6 +12,7 @@ from app.core.logging import RequestContextMiddleware, configure_logging
 from app.core.redis import create_redis
 from app.db.session import create_engine, create_session_factory
 from app.services.realtime import RealtimeHub
+from app.services.reports import run_daily_reports
 
 API_PREFIX = "/api/v1"
 
@@ -23,13 +24,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.session_factory = create_session_factory(app.state.engine)
     app.state.redis = create_redis(settings)
     app.state.realtime = RealtimeHub(app.state.redis)
-    listener = asyncio.create_task(app.state.realtime.run())
+    tasks = [asyncio.create_task(app.state.realtime.run())]
+    if settings.daily_report_enabled:
+        tasks.append(asyncio.create_task(run_daily_reports(app.state.session_factory, settings)))
     try:
         yield
     finally:
-        listener.cancel()
-        with suppress(asyncio.CancelledError):
-            await listener
+        for task in tasks:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
         await app.state.redis.aclose()
         await app.state.engine.dispose()
 

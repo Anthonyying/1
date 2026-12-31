@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,6 +25,11 @@ class Settings(BaseSettings):
 
     admin_username: str = "admin"
     admin_password: SecretStr | None = None
+
+    app_timezone: ZoneInfo = ZoneInfo("Asia/Taipei")
+    daily_report_enabled: bool = True
+    # 當地時間幾點以後產生前一天的報告，預留時間給較晚匯入的日誌
+    daily_report_hour: int = Field(default=1, ge=0, le=23)
 
     @field_validator("jwt_secret")
     @classmethod

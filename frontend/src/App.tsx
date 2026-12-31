@@ -5,10 +5,12 @@ import { Loading } from './components/States'
 import { AlertsPage } from './features/alerts/AlertsPage'
 import { AssistantPage } from './features/assistant/AssistantPage'
 import { LoginPage } from './features/login/LoginPage'
+import { ReportsPage } from './features/reports/ReportsPage'
 import { useAuth } from './lib/auth'
 
-// ECharts is most of the bundle and only the dashboard needs it.
+// ECharts is most of the bundle, so only the pages with charts load it.
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const ReportPage = lazy(() => import('./features/reports/ReportPage'))
 
 export function App() {
   const { user, checking } = useAuth()
@@ -28,6 +30,15 @@ export function App() {
         <Route path="alerts" element={<AlertsPage />} />
         <Route path="alerts/:alertId" element={<AlertsPage />} />
         <Route path="assistant" element={<AssistantPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route
+          path="reports/:reportId"
+          element={
+            <Suspense fallback={<Loading label="正在載入報告" />}>
+              <ReportPage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

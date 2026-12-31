@@ -42,10 +42,13 @@ async function toError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, 'http_error', `伺服器回應 ${response.status}，請稍後再試。`)
 }
 
-export async function request<T>(
-  path: string,
-  options: { method?: string; body?: unknown; query?: Query } = {},
-): Promise<T> {
+interface Options {
+  method?: string
+  body?: unknown
+  query?: Query
+}
+
+async function send(path: string, options: Options): Promise<Response> {
   const headers: Record<string, string> = {}
   const current = token.get()
   if (current) headers.Authorization = `Bearer ${current}`
@@ -65,5 +68,22 @@ export async function request<T>(
     if (response.status === 401 && current) onUnauthorized()
     throw await toError(response)
   }
+  return response
+}
+
+export async function request<T>(path: string, options: Options = {}): Promise<T> {
+  const response = await send(path, options)
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
+}
+
+/** Saves a file. A plain link cannot send the token, which must also never appear in a URL. */
+export async function download(path: string, filename: string, query?: Query): Promise<void> {
+  const response = await send(path, { query })
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  // Revoking at once can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
