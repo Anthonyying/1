@@ -147,6 +147,14 @@ def test_ip_risk_scores_decay_and_include_the_previous_week(client, database, us
     assert metrics(report)["有安全事件的來源 IP"] == 1
 
 
+def test_reasons_are_joined_into_one_sentence(client, database, user, now):
+    reason = {"code": "x", "observed": 1, "threshold": 1}
+    texts = ("登入失敗 20 次。", "隨後登入成功。")
+    database.add_alert(reasons=[reason | {"description": text} for text in texts])
+    report = create(client, user, "threat", now + timedelta(minutes=1))
+    assert rows(report, "事件清單")[0]["reasons"] == "登入失敗 20 次；隨後登入成功"
+
+
 def test_report_is_a_snapshot(client, seeded, user, now):
     report = create(client, user, "threat", now)
     seeded.add_alert(last_seen=now - timedelta(hours=1), first_seen=now - timedelta(hours=1))

@@ -144,7 +144,7 @@ async def top_events(
             "risk_score": event.risk_score,
             "event_type": event.event_type,
             "title": event.title,
-            "reasons": "；".join(reason["description"] for reason in event.reasons),
+            "reasons": "；".join(r["description"].rstrip("。") for r in event.reasons),
             "source_ip": event.source_ip,
             "username": event.username,
             "last_seen": event.last_seen,

@@ -98,6 +98,8 @@ def _column_widths(columns: list[ReportColumn]) -> list[float]:
     def fixed(column: ReportColumn) -> float | None:
         if column.key in WIDE:
             return None
+        if column.key == "username":
+            return 18 * mm
         return {
             ValueType.TIME: 27 * mm,
             ValueType.SEVERITY: 13 * mm,
@@ -111,7 +113,7 @@ def _column_widths(columns: list[ReportColumn]) -> list[float]:
     flexible = widths.count(None)
     left = WIDTH - sum(width or 0 for width in widths)
     if flexible:
-        weights = [1.3 if column.key == "reasons" else 1.0 for column in columns]
+        weights = [2.0 if column.key == "reasons" else 1.0 for column in columns]
         total = sum(w for w, width in zip(weights, widths, strict=True) if width is None)
         return [
             left * weight / total if width is None else width
