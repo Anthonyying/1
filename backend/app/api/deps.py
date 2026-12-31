@@ -1,3 +1,4 @@
+import hmac
 import uuid
 from contextlib import suppress
 from ipaddress import ip_address
@@ -5,7 +6,7 @@ from typing import Annotated
 
 import structlog
 from fastapi import Depends, Query, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AwareDatetime
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,6 +64,33 @@ async def require_admin(user: LoggedIn) -> CurrentUser:
 
 
 Admin = Annotated[CurrentUser, Depends(require_admin)]
+
+
+_ingest_key = APIKeyHeader(
+    name="X-Ingest-Key", auto_error=False, description="機器送入日誌用的金鑰（INGEST_API_KEY）"
+)
+
+
+async def get_ingest_actor(
+    db: DbSession,
+    redis: RedisClient,
+    settings: AppSettings,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    key: Annotated[str | None, Depends(_ingest_key)],
+) -> uuid.UUID | None:
+    """接受金鑰或管理員 token。以金鑰送入時沒有對應的使用者，回傳 None。"""
+    if key is None:
+        user, _ = await get_auth(db, redis, settings, credentials)
+        return (await require_admin(user)).id
+    expected = settings.ingest_api_key
+    if expected is None or not hmac.compare_digest(
+        key.encode(), expected.get_secret_value().encode()
+    ):
+        raise token_invalid("匯入金鑰無效")
+    return None
+
+
+IngestActor = Annotated[uuid.UUID | None, Depends(get_ingest_actor)]
 
 
 async def get_request_info(request: Request) -> RequestInfo:

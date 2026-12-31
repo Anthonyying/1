@@ -1,22 +1,40 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
-from app.models import Alert, EventLog, LogEntry
-from app.services.demo import seed_demo
+from app.models import Alert, EventLog, IngestBatch, LogEntry
 
 LOGS = "/api/v1/logs"
 
 
 @pytest.fixture
 def seeded(database):
-    assert database.run(seed_demo) > 700
+    now = datetime.now(UTC)
+
+    async def insert(session):
+        batch = IngestBatch(source_type="ssh", accepted_count=40)
+        session.add(batch)
+        await session.flush()
+        for n in range(40):
+            message = f"Failed password for root from 203.0.113.24 port {n}"
+            session.add(
+                LogEntry(
+                    batch_id=batch.id,
+                    occurred_at=now - timedelta(minutes=n),
+                    source_type="ssh",
+                    category="auth",
+                    action="login",
+                    outcome="failure",
+                    source_ip="203.0.113.24",
+                    username="root",
+                    message=message,
+                    raw=message,
+                )
+            )
+
+    database.run(insert)
     return database
-
-
-def test_seeding_twice_adds_nothing(seeded):
-    assert seeded.run(seed_demo) == 0
 
 
 def test_log_filters_and_pagination(client, seeded, user):

@@ -26,7 +26,7 @@ docker compose up -d --build
 - 網頁：<http://localhost:8080>
 - API 文件：<http://localhost:8080/api/v1/docs>
 
-寫入合成示範日誌（可重複執行，不會重複寫入）：
+匯入合成示範日誌並執行偵測，會產生事件與警報，並在沒有模型時訓練行為模型（可重複執行，不會重複寫入）：
 
 ```sh
 docker compose exec backend python -m app.cli seed-demo
