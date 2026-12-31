@@ -62,6 +62,8 @@ export const auditActions: Record<string, string> = {
   'auth.change_password': '變更密碼',
   'user.create': '建立使用者',
   'user.update': '修改使用者',
+  'log.import': '匯入日誌',
+  'log.detect': '重新執行偵測',
   'alert.update': '更新警報',
   'alert.false_positive': '變更誤報標記',
   'alert.note': '新增處理紀錄',

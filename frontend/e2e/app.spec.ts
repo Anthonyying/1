@@ -243,3 +243,50 @@ test('an administrator manages a user, who can change the password but not admin
   await entry.getByText('詳細資料').click()
   await expect(entry).toContainText('"active"')
 })
+
+test('imports logs, raises an alert and explains rejected imports', async ({ page }) => {
+  // A new address each run, so the detections are never merged into those of an earlier run.
+  const byte = () => 1 + Math.floor(Math.random() * 250)
+  const ip = `10.${byte()}.${byte()}.${byte()}`
+  const start = Date.now() - 10 * 60_000
+  const attack = Array.from({ length: 20 }, (_, n) => {
+    const at = new Date(start + n * 5_000)
+    const month = at.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })
+    const day = String(at.getUTCDate()).padStart(2)
+    const time = at.toISOString().slice(11, 19)
+    return `${month} ${day} ${time} e2e sshd[1]: Failed password for root from ${ip} port 52022 ssh2`
+  }).join('\n')
+
+  await login(page)
+  await page.goto('/logs/import')
+  const submit = page.getByRole('button', { name: '匯入並偵測' })
+  const result = page.getByTestId('import-result')
+  const upload = async (sourceType: string) => {
+    await page
+      .getByLabel('日誌檔案')
+      .setInputFiles({ name: 'e2e-auth.log', mimeType: 'text/plain', buffer: Buffer.from(attack) })
+    await page.getByLabel('來源類型').selectOption(sourceType)
+    await page.getByLabel('日誌時區').selectOption('UTC')
+    await submit.click()
+  }
+  await upload('web')
+  await expect(page.getByRole('alert')).toContainText('第 1 行')
+  await upload('ssh')
+  await expect(result).toContainText('已寫入 20 筆日誌')
+  await expect(result).toContainText(/新增 [1-9]\d* 個警報/)
+  await expect(page.getByTestId('batch-row').first()).toContainText('e2e-auth.log')
+  await upload('ssh')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(result).toBeHidden()
+
+  await page.getByLabel('貼上日誌').check()
+  await page.getByLabel('日誌內容').fill(`${attack.split('\n')[0]}\n\nnot a log line`)
+  await submit.click()
+  await expect(result).toContainText('已寫入 1 筆日誌')
+  await expect(result).toContainText('1 筆無法解析')
+
+  await page.goto(`/alerts?q=${ip}`)
+  await expect(page.getByTestId('alert-row').first()).toContainText(ip)
+  await page.goto(`/logs?q=${ip}`)
+  await expect(page.getByTestId('log-total')).toContainText('21')
+})

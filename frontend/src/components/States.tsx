@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { ApiError } from '../api/client'
 
 const DETAIL_LIMIT = 5
+/** Rejected imports name the line instead of a form field. */
+const fieldLabel = (field: string) => field.replace(/^line (\d+)$/, '第 $1 行')
 
 export function Loading({ label = '載入中' }: { label?: string }) {
   return (
@@ -24,7 +26,7 @@ export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => vo
           <ul className="mt-1 list-disc pl-5">
             {details.slice(0, DETAIL_LIMIT).map((detail, index) => (
               <li key={index}>
-                {detail.field}：{detail.message}
+                {fieldLabel(detail.field)}：{detail.message}
               </li>
             ))}
           </ul>

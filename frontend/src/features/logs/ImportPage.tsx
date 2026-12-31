@@ -262,7 +262,7 @@ function History({ canRetry }: { canRetry: boolean }) {
                       <span className={batch.status === 'failed' ? 'text-medium' : ''}>
                         {batchStatus[batch.status]}
                       </span>
-                      {canRetry && batch.status === 'failed' && (
+                      {canRetry && batch.status !== 'completed' && (
                         <button
                           type="button"
                           className="btn mt-1 block"
