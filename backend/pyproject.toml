@@ -15,10 +15,14 @@ dependencies = [
     "pyjwt>=2.15,<3",
     "argon2-cffi>=25.1,<26",
     "structlog>=26.1,<27",
+    # LLM adapter
+    "anthropic>=2.25,<3",
+    "httpx>=0.29,<0.30",
     # 供 app/detection 使用
     "numpy>=2.5,<3",
     "pandas>=3.1,<4",
     "scikit-learn>=1.10,<2",
+    "reportlab>=5.2,<6",
 ]
 
 [dependency-groups]
@@ -26,7 +30,6 @@ dev = [
     "pytest>=9.2,<10",
     "pytest-cov>=7.1,<8",
     "pytest-xdist>=3.8,<4",
-    "httpx>=0.29,<0.30",
     "ruff>=0.17,<0.18",
 ]
 
@@ -57,3 +60,5 @@ known-third-party = ["alembic"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
 "alembic/versions/*" = ["E501"]
+# 提示詞是整段文字，不依程式碼行寬換行
+"app/ai/prompts.py" = ["E501"]

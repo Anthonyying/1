@@ -91,13 +91,13 @@
 
 | 方法與路徑 | 回應 |
 | --- | --- |
-| `GET /dashboard/summary` | `{total_events, by_severity: {low, medium, high, critical}, open_alerts, log_count}` |
+| `GET /dashboard/summary` | `{total_events, previous_events, by_severity: {low, medium, high, critical}, open_alerts, open_critical_alerts, log_count}` |
 | `GET /dashboard/traffic` | `{interval, points: [{ts, requests, bytes_in, bytes_out}]}` |
 | `GET /dashboard/logins` | `{interval, points: [{ts, success, failure, anomalous}]}` |
 | `GET /dashboard/threat-types` | `[{event_type, count}]` |
-| `GET /dashboard/timeline` | 最近 50 筆事件 |
+| `GET /dashboard/timeline` | 最近的事件，預設 50 筆，`limit` 最多 500；含 `alert_id` 與 `alert_status`，沒有警報時為 `null` |
 
-`interval` 由後端依範圍決定：6 小時內為 `5m`，7 天內為 `1h`，其餘為 `1d`。沒有資料的時段必須補 0。
+`interval` 由後端依範圍決定：6 小時內為 `5m`，7 天內為 `1h`，其餘為 `1d`。沒有資料的時段必須補 0。時段從 `from` 起算；標記為誤報的事件不列入統計。`previous_events` 是前一段相同長度期間的事件數，`open_alerts` 不受時間範圍限制。
 
 ### AI
 
@@ -106,17 +106,30 @@
 | 方法與路徑 | 說明 |
 | --- | --- |
 | `GET /ai/status` | `{provider, model, is_mock}` |
-| `POST /ai/query` | `{question}`，回傳 `{answer, filters, event_ids, provider, is_mock}` |
-| `POST /ai/events/{id}/analysis` | 回傳 `{summary, explanation, risk_assessment, recommendations: [], provider, is_mock}` |
-| `POST /ai/logs/analysis` | `{log_ids}`，最多 50 筆，回應同上 |
+| `POST /ai/query` | `{question, history?}`，`history` 為同一段對話先前的內容，最多 10 則。回傳 `{answer, filters, event_ids, sources, provider, model, is_mock}` |
+| `POST /ai/events/{id}/analysis` | 回傳 `{summary, explanation, risk_assessment, recommendations: [], provider, model, is_mock}` |
+| `POST /ai/logs/analysis` | `{log_ids}`，最多 50 筆，回應同上。**尚未實作** |
 
 ### 報告
 
 | 方法與路徑 | 權限 | 說明 |
 | --- | --- | --- |
-| `GET /reports`、`GET /reports/{id}` | 登入 | 列表、內容 |
-| `POST /reports` | 登入 | `{type, from, to}`，範圍最長 31 天 |
+| `GET /reports`、`GET /reports/{id}` | 登入 | 列表（可用 `type` 篩選）、內容 |
+| `POST /reports` | 登入 | `{type, from, to, timezone?}`，範圍最長 31 天，`daily` 最長 1 天 |
 | `GET /reports/{id}/download?format=pdf` | 登入 | `format` 為 `pdf` 或 `csv` |
+
+`timezone` 為 IANA 名稱，決定標題日期與報告內顯示的時間，預設為 `APP_TIMEZONE`。`to` 晚於目前時間時以目前時間為準。
+
+列表項目為 `{id, type, title, period_start, period_end, created_by, created_at}`，`created_by` 為 `null` 代表系統自動產生。內容另含：
+
+| 欄位 | 說明 |
+| --- | --- |
+| `timezone`、`summary` | 顯示時區、文字摘要 |
+| `warnings` | 影響解讀的事項，例如期間內有日誌尚未完成偵測 |
+| `metrics` | `[{label, value, type}]` |
+| `sections` | `[{title, note, chart, columns: [{key, label, type}], rows: []}]`；`chart` 為 `line`、`stacked` 或 `null`，有圖表時第一欄為時間 |
+
+`type` 說明值的意義（`text`、`number`、`bytes`、`percent`、`time`、`severity`、`event_type`、`detector`、`alert_status`），由網頁、PDF 與 CSV 各自轉為文字。報告是產生當下的快照，之後匯入的日誌或標記的誤報不會改變它。
 
 ## WebSocket
 

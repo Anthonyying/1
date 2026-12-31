@@ -35,7 +35,7 @@ frontend/
 | `parsers` | 標準函式庫、`detection.types` | FastAPI、SQLAlchemy、`services` |
 | `detection` | NumPy、pandas、scikit-learn | FastAPI、SQLAlchemy、`parsers`、`services` |
 | `ai` | Pydantic、httpx、`core` 的設定 | `models`、`db`、`services` |
-| `reports` | ReportLab、`schemas` | `db`、`api` |
+| `reports` | ReportLab、`schemas`、`core` 的列舉值 | `db`、`models`、`services`、`api` |
 
 交易只在 `services` 開始與提交。
 
@@ -177,17 +177,38 @@ def detect(
 - 以固定亂數種子訓練。基準視窗少於 200 個時不訓練，系統只執行規則，並由 API 回報此狀態。
 - 模型檔附版本與 SHA-256，載入前必須比對。joblib 檔能執行任意程式碼，因此不可接受使用者上傳的模型。
 
+## 報告
+
+- `services/report_queries.py` 查詢，`reports/content.py` 組成快照，`reports/pdf.py` 與 `reports/csv_export.py` 轉換格式。與儀表板相同的數字直接呼叫 `services/dashboard.py`。
+- 標記為誤報的事件不列入統計，威脅分析報告會另外列出誤報數。
+- IP 風險分數使用 `detection/scoring.py` 的公式，但以報告期間結束時計算，因此過去期間的報告與 `GET /risk/entities` 的目前分數不同。
+- 事件清單最多 100 筆、排名最多 50 筆，截斷時報告會註明總數。超過兩天的趨勢以每日合計顯示。
+- 後端每 10 分鐘檢查一次，為最近 7 個已結束的當地日補上缺少的每日報告，時間不早於隔天的 `DAILY_REPORT_HOUR` 點。開始收集日誌之前的日子不產生。設定 `DAILY_REPORT_ENABLED=false` 可停用。
+- 自動產生的報告不會因為較晚匯入的日誌而更新，需要時請手動重新產生。
+
 ## AI 介面
 
 ```python
-class LLMProvider(Protocol):
+class LLMProvider(ABC):
     name: str
+    model: str
+    is_mock: bool
 
-    async def complete(
-        self, *, system: str, user: str, response_model: type[T]
-    ) -> T: ...
+    def plan_query(self, question: str, history: list[Turn]) -> QueryPlan: ...
+    def answer(self, question: str, history: list[Turn], result: QueryResult) -> str: ...
+    def analyze(self, event: EventFacts) -> Analysis: ...
+
+
+class StructuredLLMProvider(LLMProvider):
+    """語言模型的共同基底，子類別只需實作 complete。"""
+
+    def complete(self, *, system: str, user: str, response_model: type[T]) -> T: ...
 ```
 
-- 供應商由 `LLM_PROVIDER` 選擇：`mock`（預設）、`anthropic`、`openai_compatible`。
+- 供應商由 `LLM_PROVIDER` 選擇：`mock`（預設）、`anthropic`、`openai_compatible`。新增供應商時，在 `ai/factory.py` 註冊。
+- 模擬模式直接實作三個方法，依資料與固定規則回答；語言模型則繼承 `StructuredLLMProvider`。
 - `openai_compatible` 透過 `LLM_BASE_URL` 支援自架模型。
+- `QueryPlan` 只含固定選項與有上限的值，由 `services/ai.py` 轉成參數化查詢，模型不能產生 SQL。
+- 供應商是同步介面，服務層以執行緒呼叫，並在等待期間釋放資料庫連線。
 - 逾時 30 秒，最多重試 1 次。失敗時回傳 `llm_unavailable`，不可悄悄改用模擬結果。
+- 唯一例外是設定 `anthropic` 但沒有金鑰：啟動時記錄警告並使用模擬模式，介面會顯示目前為模擬模式。

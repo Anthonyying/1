@@ -30,6 +30,8 @@ from app.services.users import ensure_admin
 BACKEND_DIR = Path(__file__).parent.parent
 ADMIN_PASSWORD = "admin-password-for-tests"
 USER_PASSWORD = "user-password-for-tests"
+# 背景工作會自行寫入報告，由 test_reports.py 直接測試
+os.environ["DAILY_REPORT_ENABLED"] = "false"
 JWT_SECRET = "unit-test-secret-that-is-long-enough"
 
 
