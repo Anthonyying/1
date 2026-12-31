@@ -4,7 +4,9 @@
 
 ## 目前狀態
 
-專案處於架構設計階段。目前可啟動 PostgreSQL、Redis 與一個前端入口頁。後端、日誌分析、偵測與儀表板尚未實作。
+已完成後端基礎：登入登出、角色權限、使用者管理、審計日誌、日誌與事件查詢、警報處理，以及即時通知。
+
+尚未完成：日誌匯入、威脅偵測、儀表板、AI 分析與報告。在偵測功能接上之前，事件與警報列表會是空的。
 
 ## 啟動
 
@@ -15,7 +17,16 @@
 docker compose up -d --build
 ```
 
-開啟 <http://localhost:8080>。後端加入前，頁面會顯示「無法連線」。
+後端啟動時會自動套用資料庫遷移，並以 `.env` 的 `ADMIN_USERNAME` 與 `ADMIN_PASSWORD` 建立管理員。
+
+- 網頁：<http://localhost:8080>
+- API 文件：<http://localhost:8080/api/v1/docs>
+
+寫入合成示範日誌（可重複執行，不會重複寫入）：
+
+```sh
+docker compose exec backend python -m app.cli seed-demo
+```
 
 Windows 請在 Git Bash 或 WSL 執行腳本，或自行將 `.env.example` 複製為 `.env` 並填入空白的密碼欄位。
 
